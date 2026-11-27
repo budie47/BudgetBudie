@@ -4,11 +4,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "pg"],
-  // Receipt and migration paths are built at runtime, which makes the build
-  // think it needs the whole project folder. It doesn't.
-  outputFileTracingExcludes: {
-    "*": ["./src/**", "./*.json", "./*.ts", "./*.mjs", "./*.tsbuildinfo", "./LICENSE", "./.env.example", "./.*ignore"],
-  },
   async headers() {
     return [
       {
