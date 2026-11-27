@@ -2,12 +2,12 @@
 
 A self-hosted family budgeting app. Track spending and income from any device. It runs in Docker on your own server, so your financial data stays at home.
 
-> **Status:** early development (phase 3 of 5). Expect changes before 1.0.
+> **Status:** early development (phase 4 of 5). Expect changes before 1.0.
 
 ## What it does today
 
 - Setup wizard that creates your household and owner account
-- Accounts: bank, cash, e-wallet, credit card and savings, with balances
+- Accounts: bank, cash, e-wallet, credit card, savings, loans and other assets, each in its own currency, with net worth
 - Expenses and income with categories, notes and shop names
 - Activity list with month view, search and filters
 - Home dashboard: this month's spending, income and where it went
@@ -18,10 +18,15 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Monthly budgets per category that reset on the 1st, with optional roll-over
 - Home shows what's left to spend, a safe daily amount, and alerts at 80% and 100% of a budget
 - Receipt scanning on your own server: snap a photo or upload a PDF, it's read in the background, and you review the items before saving. English and Bahasa Melayu, SST, service charge, discounts and 5-sen rounding. One receipt can split into entries by category
+- Transfers between accounts, which never count as spending
+- Savings goals with a target date, progress, and what you need to save each month
+- Debts: car loan, housing loan, PTPTN, personal loans and credit cards, with due-date reminders and an estimated payoff date
+- Spending abroad: enter the amount in THB, SGD or any of 27 currencies and see it in RM, using Bank Negara Malaysia's daily rate or the amount on your card statement
+- Trips that group travel spending, with a trip budget, and fill in the local currency while you're away
 - Nightly database backups to any folder or network share, with a restore command
 - Works on phones, tablets and desktops, in light and dark mode
 
-Coming next: savings goals and debts, multiple currencies, reports. See the [roadmap](#roadmap).
+Coming next: reports, CSV export, recurring bills and remote access. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -65,6 +70,7 @@ All settings live in `.env` next to `docker-compose.yml`.
 | `BACKUP_PATH` | `./backups` | Where backups are written. Use a different disk or a network share |
 | `BACKUP_TIME` | `03:00` | Daily backup time, 24-hour clock |
 | `BACKUP_KEEP_DAYS` | `14` | Backups older than this are deleted |
+| `FX_SOURCE` | `bnm` | `bnm` fetches daily exchange rates from Bank Negara Malaysia; `off` never fetches |
 | `BUDGETBUDIE_VERSION` | `latest` | Image version to run |
 
 ## Backups
@@ -98,11 +104,21 @@ Categories are suggested from what you chose before for the same item or shop, t
 - Set `RECEIPT_READER=off` in `.env` and stop the `reader` container to turn scanning off
 - Small local AI models (Qwen2.5 1.5B and 3B) were tested for reading receipts and picking categories on a 4-core CPU. They were slower and less accurate than the rules used here, so BudgetBudie doesn't use one
 
+## Savings, debts and other currencies
+
+- **Transfers** move money between accounts: topping up an e-wallet, saving, paying a credit card. They change both balances and never count as spending or income.
+- **Savings goals** live under **Plan → Savings**. A goal has a target, an optional date, and the account where its money is kept. **Add money** records a transfer into that account tagged with the goal. The goal shows what you need to save each month and whether your recent pace is enough.
+- **Debts** are loan or credit card accounts, shown under **Plan → Debts**. Paying one is a transfer into it. Add the monthly instalment and due day to get a reminder on Home a week before, and an estimated payoff date. If interest is added, use **Update the balance** on the debt to match your statement.
+- **Other currencies:** pick the currency next to the amount. BudgetBudie shows the RM value at Bank Negara Malaysia's noon rate for that day, and you can change it to the amount on your card statement. Budgets and totals always use the RM amount. An account can also be in another currency, such as a travel cash wallet in baht.
+- **Trips** group travel spending. While a trip is on, new expenses and receipts start in its currency and are tagged with it. The trip page shows the total in RM, by category and by currency.
+
+Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is needed for a month, and kept in the database. Only the currency code and month are sent. With `FX_SOURCE=off`, or for a currency Bank Negara doesn't publish, BudgetBudie uses your last rate for that currency, or asks you to type the RM amount.
+
 ## Family and sharing
 
 The owner invites people from **Settings → Family**. Each invite is a link that works once and expires after 48 hours, so no email server is needed.
 
-- Everything starts as **Only me**. Tick "Share with household" on an account, budget or single entry to share it.
+- Everything starts as **Only me**. Tick "Share with household" on an account, budget, goal, trip or single entry to share it.
 - Entries in a shared account are visible to everyone in the household.
 - A shared budget counts everyone's spending in its category and shows a total per person. The entries themselves stay private unless shared.
 - **Adult members** can add entries, accounts and budgets. **Viewers** can only see what's shared.
@@ -129,7 +145,7 @@ Database changes are applied automatically when the app starts. Take a backup fi
 ## Privacy
 
 - Your data stays in the database and folders on your server
-- No telemetry, no tracking, no calls home
+- No telemetry, no tracking, no calls home. The one outside request is for exchange rates, which sends only a currency code and month to Bank Negara Malaysia, and can be turned off with `FX_SOURCE=off`
 - Fonts are bundled with the app, so pages don't load anything from Google or other sites
 - Passwords are hashed with Argon2id; sessions are stored as hashes
 
@@ -152,7 +168,7 @@ Built with Next.js, React, Tailwind CSS, Drizzle ORM and PostgreSQL.
 1. **Foundation** (done): self-hosting, accounts, expenses and income, backups
 2. **Family** (done): invite members, roles, private-by-default sharing, monthly budgets, alerts
 3. **Receipts** (done): photo and PDF upload, read on your own server, review screen, category suggestions that learn
-4. **Savings and debt:** transfers, savings goals, loans and cards, multiple currencies, trips
+4. **Savings and debt** (done): transfers, savings goals, loans and cards, multiple currencies, trips
 5. **Release:** reports, CSV export, recurring bills, Tailscale access, install to phone home screen, 1.0
 
 ## License

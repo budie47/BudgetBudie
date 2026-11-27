@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, Plus, ScanLine } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, Plane, Plus, ScanLine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/db";
@@ -10,10 +10,12 @@ import { PageHeader } from "@/components/page-header";
 import { GroupedTransactions } from "@/components/transaction-list";
 import { canWrite, requireUser } from "@/lib/auth";
 import { getBudgetStatuses } from "@/lib/budgets";
+import { getDebts, dueSoon } from "@/lib/debts";
 import { accountTypeLabel } from "@/lib/defaults";
-import { daysLeftInMonth, formatMonth, monthRange, todayIn } from "@/lib/dates";
+import { daysLeftInMonth, formatDayMonth, formatMonth, monthRange, todayIn } from "@/lib/dates";
 import { divideAmount, formatMoney, percentOf, subtractAmounts, sumAmounts } from "@/lib/money";
 import { getAccountsWithBalances, getActivity, getMembers, getMonthTotals } from "@/lib/queries";
+import { getActiveTrip, getTripBreakdown } from "@/lib/trips";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -25,7 +27,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const { start, end } = monthRange(month);
   const cur = household.baseCurrency;
 
-  const [totals, budgetRows, accountRows, recent, members, receiptCounts] = await Promise.all([
+  const [totals, budgetRows, accountRows, recent, members, receiptCounts, debts, trip] = await Promise.all([
     getMonthTotals(household.id, user.id, start, end),
     getBudgetStatuses(household.id, user.id, month),
     getAccountsWithBalances(household.id, user.id),
@@ -36,7 +38,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       .from(receipts)
       .where(and(eq(receipts.uploadedBy, user.id), inArray(receipts.status, ["queued", "reading", "ready", "failed"])))
       .groupBy(receipts.status),
+    getDebts(household.id, user.id, today),
+    getActiveTrip(household.id, user.id, today),
   ]);
+  const reminders = dueSoon(debts);
+  const tripSpent = trip ? sumAmounts((await getTripBreakdown(trip.id)).byCategory.map((c) => c.total)) : null;
   const toReview = receiptCounts.filter((c) => c.status === "ready" || c.status === "failed").reduce((a, c) => a + c.n, 0);
   const reading = receiptCounts.filter((c) => c.status === "queued" || c.status === "reading").reduce((a, c) => a + c.n, 0);
 
@@ -48,7 +54,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const days = daysLeftInMonth(today);
   const alerts = budgetRows.filter((b) => b.state !== "ok").sort((a, b) => b.percent - a.percent);
   const net = subtractAmounts(totals.income, totals.expense);
-  const totalBalance = sumAmounts(accountRows.filter((a) => a.currency === cur).map((a) => a.balance));
+  const everyday = accountRows.filter((a) => a.type !== "loan");
+  const totalBalance = sumAmounts(everyday.filter((a) => a.currency === cur).map((a) => a.balance));
   const firstName = user.name.split(" ")[0];
   const writer = canWrite(user);
 
@@ -99,6 +106,44 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </span>
           <span>Review ›</span>
         </Link>
+      ) : null}
+
+      {trip ? (
+        <Link
+          href={`/trips/${trip.id}`}
+          className="mb-5 flex items-center gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm text-info transition hover:brightness-95"
+        >
+          <Plane size={18} aria-hidden="true" />
+          <span className="flex-1">
+            <b>{trip.name}</b> · {formatMoney(tripSpent, cur)} spent
+            {trip.budget ? ` of ${formatMoney(trip.budget, cur)}` : ""}. New expenses start in {trip.currency}.
+          </span>
+          <span className="font-semibold">Trip ›</span>
+        </Link>
+      ) : null}
+
+      {reminders.length ? (
+        <ul className="mb-5 flex flex-col gap-2" aria-label="Payments due">
+          {reminders.map((d) => (
+            <li key={d.id}>
+              <Link
+                href={writer ? `/add?type=transfer&to=${d.id}&return=%2Fdebts` : "/debts"}
+                className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm transition hover:brightness-95 ${
+                  d.due!.days <= 3 ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"
+                }`}
+              >
+                <CalendarClock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1">
+                  <b>{d.name}</b>{" "}
+                  {d.due!.days === 0 ? "is due today" : d.due!.days === 1 ? "is due tomorrow" : `is due in ${d.due!.days} days`} (
+                  {formatDayMonth(d.due!.date)})
+                  {d.monthlyPayment ? `: ${formatMoney(d.monthlyPayment, d.currency)}` : ""}.
+                </span>
+                {writer ? <span className="font-semibold">Pay ›</span> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {alerts.length ? (
@@ -180,6 +225,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </dd>
           </div>
         </dl>
+        {totals.saved !== "0.00" || totals.debtPaid !== "0.00" ? (
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+            {totals.saved !== "0.00" ? (
+              <Link href="/goals" className="hover:underline">
+                Saved <b className="tabular text-ink">{formatMoney(totals.saved, cur)}</b>
+              </Link>
+            ) : null}
+            {totals.debtPaid !== "0.00" ? (
+              <Link href="/debts" className="hover:underline">
+                Debt paid <b className="tabular text-ink">{formatMoney(totals.debtPaid, cur)}</b>
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
       </section>
 
       {budgetRows.length ? (
@@ -210,7 +269,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </Link>
         </div>
         {recent.rows.length ? (
-          <GroupedTransactions rows={recent.rows} today={today} showPayer={members.length > 1} />
+          <GroupedTransactions rows={recent.rows} today={today} showPayer={members.length > 1} baseCurrency={cur} />
         ) : (
           <p className="card p-5 text-sm text-muted">
             Nothing logged yet. Tap <b className="text-ink">Add</b> to record an expense or income.
@@ -228,7 +287,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </Link>
         </div>
         <ul className="flex flex-col divide-y divide-line">
-          {accountRows.map((a) => (
+          {everyday.map((a) => (
             <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{a.name}</span>

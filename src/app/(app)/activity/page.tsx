@@ -16,6 +16,7 @@ type Params = {
   account?: string;
   category?: string;
   person?: string;
+  trip?: string;
   month?: string;
   limit?: string;
   saved?: string;
@@ -27,7 +28,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const today = todayIn(household.timezone);
   const q = (params.q ?? "").trim().slice(0, 100);
-  const type = params.type === "expense" || params.type === "income" ? params.type : undefined;
+  const type = params.type === "expense" || params.type === "income" || params.type === "transfer" ? params.type : undefined;
+  const tripId = isUuid(params.trip) ? params.trip : undefined;
   const accountId = isUuid(params.account) ? params.account : undefined;
   const categoryId = isUuid(params.category) ? params.category : undefined;
   const paidBy = isUuid(params.person) ? params.person : undefined;
@@ -38,7 +40,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const limit = Math.min(Math.max(Number(params.limit) || 50, 50), 1000);
 
   const [{ rows, hasMore }, accountRows, categoryRows, members, totals] = await Promise.all([
-    getActivity(household.id, user.id, { q, type, accountId, categoryId, paidBy, start: range?.start, end: range?.end }, limit),
+    getActivity(household.id, user.id, { q, type, accountId, categoryId, paidBy, tripId, start: range?.start, end: range?.end }, limit),
     getAccountsWithBalances(household.id, user.id, true),
     getCategories(household.id, true),
     getMembers(household.id, true),
@@ -54,13 +56,14 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       account: accountId,
       category: categoryId,
       person: paidBy,
+      trip: tripId,
       month: allTime ? "all" : month,
       ...overrides,
     };
     for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
     return `/activity?${sp.toString()}`;
   };
-  const filtered = !!(q || type || accountId || categoryId || paidBy);
+  const filtered = !!(q || type || accountId || categoryId || paidBy || tripId);
 
   return (
     <>
@@ -110,6 +113,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
       <form method="get" className="mb-5 flex flex-col gap-2" role="search">
         <input type="hidden" name="month" value={allTime ? "all" : month} />
+        {tripId ? <input type="hidden" name="trip" value={tripId} /> : null}
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
           <label htmlFor="q" className="sr-only">
@@ -125,6 +129,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <option value="">All types</option>
             <option value="expense">Expenses</option>
             <option value="income">Income</option>
+            <option value="transfer">Transfers</option>
           </select>
           <label className="sr-only" htmlFor="f-account">
             Account
@@ -170,7 +175,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </button>
           {filtered ? (
             <Link
-              href={baseQuery({ q: undefined, type: undefined, account: undefined, category: undefined, person: undefined })}
+              href={baseQuery({ q: undefined, type: undefined, account: undefined, category: undefined, person: undefined, trip: undefined })}
               className="btn-ghost"
             >
               Clear filters
@@ -181,7 +186,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
       {rows.length ? (
         <>
-          <GroupedTransactions rows={rows} today={today} showPayer={family} />
+          <GroupedTransactions rows={rows} today={today} showPayer={family} baseCurrency={household.baseCurrency} />
           {hasMore ? (
             <div className="mt-6 flex justify-center">
               <Link href={baseQuery({ limit: String(limit + 50) })} className="btn-ghost" scroll={false}>

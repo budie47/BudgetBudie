@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
+import { ConvertedAmount } from "@/components/converted-amount";
 import { FormError, SubmitButton } from "@/components/form-bits";
 import { compareAmounts, currencySymbol, formatMoney, parseAmount, subtractAmounts, sumAmounts } from "@/lib/money";
 import { saveReceipt } from "../actions";
@@ -33,16 +34,24 @@ export function ReviewForm({
   categories,
   accounts,
   members,
+  trips,
   defaultAccountId,
+  defaultTripId,
   userId,
+  baseCurrency,
+  currencies,
 }: {
   receiptId: string;
   draft: ReviewDraft;
   categories: Option[];
   accounts: (Option & { shared: boolean; currency: string })[];
   members: Option[];
+  trips: (Option & { currency: string })[];
   defaultAccountId: string;
+  defaultTripId: string;
   userId: string;
+  baseCurrency: string;
+  currencies: string[];
 }) {
   const [state, action] = useActionState(saveReceipt, undefined);
   const [merchant, setMerchant] = useState(draft.merchant);
@@ -57,8 +66,14 @@ export function ReviewForm({
   const [paidBy, setPaidBy] = useState(userId);
   const [share, setShare] = useState(false);
   const [nextKey, setNextKey] = useState(draft.items.length);
+  const [currency, setCurrency] = useState(draft.currency);
+  const [tripId, setTripId] = useState(defaultTripId);
+  const [baseTotal, setBaseTotal] = useState<string | null>(null);
+  const base = baseCurrency;
   const account = accounts.find((a) => a.id === accountId);
-  const cur = account?.currency ?? draft.currency;
+  // A foreign-currency account can only pay in its own currency.
+  const cur = account && account.currency !== base ? account.currency : currency;
+  const parsedTotal = parseAmount(total);
 
   const check = useMemo(() => {
     const amounts = items.map((i) => amountOrZero(i.amount));
@@ -90,6 +105,9 @@ export function ReviewForm({
     paidBy,
     share,
     total,
+    currency: cur,
+    baseTotal: cur === base ? "" : (baseTotal ?? ""),
+    tripId,
     items: items.map((i) => ({ name: i.name, raw: i.raw, qty: i.qty, amount: i.amount, categoryId: i.categoryId || null })),
   });
 
@@ -218,19 +236,57 @@ export function ReviewForm({
             </div>
           ))}
         </div>
-        <div>
-          <label htmlFor="total" className="field-label">
-            Total paid ({currencySymbol(cur)})
-          </label>
-          <input
-            id="total"
-            className="input tabular max-w-48 font-display text-xl font-bold"
-            inputMode="decimal"
-            value={total}
-            onChange={(e) => setTotal(e.target.value)}
-            required
-          />
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="total" className="field-label">
+              Total paid ({currencySymbol(cur)})
+            </label>
+            <input
+              id="total"
+              className="input tabular max-w-48 font-display text-xl font-bold"
+              inputMode="decimal"
+              value={total}
+              onChange={(e) => {
+                setTotal(e.target.value);
+                setBaseTotal(null);
+              }}
+              required
+            />
+          </div>
+          {account && account.currency === base ? (
+            <div>
+              <label htmlFor="currency" className="field-label">
+                Currency
+              </label>
+              <select
+                id="currency"
+                className="input w-auto"
+                value={currency}
+                onChange={(e) => {
+                  setCurrency(e.target.value);
+                  setBaseTotal(null);
+                }}
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
+        {cur !== base ? (
+          <ConvertedAmount
+            name="baseTotalField"
+            currency={cur}
+            base={base}
+            amount={parsedTotal.ok ? parsedTotal.value : null}
+            date={date}
+            value={baseTotal}
+            onChange={setBaseTotal}
+          />
+        ) : null}
         {check ? (
           check.difference === "0.00" ? (
             <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent">
@@ -263,14 +319,37 @@ export function ReviewForm({
           <label htmlFor="accountId" className="field-label">
             Paid from
           </label>
-          <select id="accountId" className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <select
+            id="accountId"
+            className="input"
+            value={accountId}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              setBaseTotal(null);
+            }}
+          >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name}
+                {a.currency === base ? a.name : `${a.name} (${a.currency})`}
               </option>
             ))}
           </select>
         </div>
+        {trips.length ? (
+          <div>
+            <label htmlFor="tripId" className="field-label">
+              Trip
+            </label>
+            <select id="tripId" className="input" value={tripId} onChange={(e) => setTripId(e.target.value)}>
+              <option value="">Not part of a trip</option>
+              {trips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         {members.length > 1 ? (
           <div>
             <label htmlFor="paidBy" className="field-label">

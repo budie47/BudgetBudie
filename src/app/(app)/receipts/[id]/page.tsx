@@ -11,7 +11,9 @@ import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth";
 import { formatDate, todayIn } from "@/lib/dates";
 import { formatMoney, toFixed2 } from "@/lib/money";
+import { CURRENCIES } from "@/lib/defaults";
 import { getAccountsWithBalances, getCategories, getMembers, isUuid, transactionVisibleTo } from "@/lib/queries";
+import { getActiveTrip, getTripOptions } from "@/lib/trips";
 import { getVisibleReceipt, type ReceiptDraft } from "@/lib/receipts";
 import { accounts } from "@/db/schema";
 import { discardReceipt, rereadReceipt } from "../actions";
@@ -131,13 +133,21 @@ export default async function ReceiptPage({
   // Ready to review, or failed.
   const draft = receipt.draft as ReceiptDraft | null;
   if (!mine) notFound();
-  const [accountRows, categoryRows, members] = await Promise.all([
+  const base = household.baseCurrency;
+  const [allAccounts, categoryRows, members, tripRows, activeTrip] = await Promise.all([
     getAccountsWithBalances(household.id, user.id),
     getCategories(household.id),
     getMembers(household.id),
+    getTripOptions(household.id, user.id),
+    getActiveTrip(household.id, user.id, draft?.date ?? todayIn(household.timezone)),
   ]);
-  const cashLike = accountRows.find((a) => a.type === "cash");
-  const defaultAccount = (draft?.payment === "cash" && cashLike ? cashLike : accountRows[0])?.id ?? "";
+  const accountRows = allAccounts.filter((a) => a.type !== "loan");
+  // The receipt's currency, or the trip's when the receipt doesn't print one.
+  const currency = draft?.currency || activeTrip?.currency || base;
+  const cashLike = accountRows.find((a) => a.type === "cash" && a.currency === currency) ?? accountRows.find((a) => a.type === "cash");
+  const sameCurrency = accountRows.find((a) => a.currency === currency && currency !== base);
+  const defaultAccount =
+    (draft?.payment === "cash" && cashLike ? cashLike : (sameCurrency ?? accountRows.find((a) => a.currency === base) ?? accountRows[0]))?.id ?? "";
 
   return (
     <>
@@ -160,10 +170,14 @@ export default async function ReceiptPage({
               accounts={accountRows.map((a) => ({ id: a.id, name: a.name, shared: a.visibility === "household", currency: a.currency }))}
               categories={categoryRows.filter((c) => c.kind === "expense").map((c) => ({ id: c.id, name: c.name }))}
               members={members.filter((m) => m.role !== "viewer").map((m) => ({ id: m.id, name: m.name }))}
+              trips={tripRows.map((t) => ({ id: t.id, name: t.name, currency: t.currency }))}
+              defaultTripId={activeTrip?.id ?? ""}
+              baseCurrency={base}
+              currencies={[base, ...CURRENCIES.filter((c) => c !== base)]}
               draft={{
                 merchant: draft?.merchant ?? "",
                 date: draft?.date ?? todayIn(household.timezone),
-                currency: draft?.currency ?? household.baseCurrency,
+                currency,
                 items: (draft?.items ?? []).map((i) => ({
                   name: i.name,
                   raw: i.raw,

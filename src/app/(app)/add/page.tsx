@@ -9,32 +9,44 @@ import { ReceiptUpload } from "@/components/receipt-upload";
 import { TransactionForm } from "@/components/transaction-form";
 import { canWrite, requireUser } from "@/lib/auth";
 import { isValidDate, todayIn } from "@/lib/dates";
-import { getAccountsWithBalances, getCategories, getMembers } from "@/lib/queries";
+import { isDebtType } from "@/lib/defaults";
+import { getEntryOptions } from "@/lib/entry-options";
+import { getActiveTrip } from "@/lib/trips";
 import { createTransaction } from "../transactions/actions";
 
 export const metadata: Metadata = { title: "Add" };
 
-export default async function AddPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ type?: string; account?: string; date?: string; saved?: string }>;
-}) {
+type Params = {
+  type?: string;
+  account?: string;
+  to?: string;
+  goal?: string;
+  trip?: string;
+  currency?: string;
+  date?: string;
+  saved?: string;
+  return?: string;
+};
+
+export default async function AddPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { user, household } = await requireUser();
   if (!canWrite(user)) redirect("/");
   const params = await searchParams;
-  const [accountRows, categoryRows, members, last] = await Promise.all([
-    getAccountsWithBalances(household.id, user.id),
-    getCategories(household.id),
-    getMembers(household.id),
+  const base = household.baseCurrency;
+  const today = todayIn(household.timezone);
+  const [options, last, activeTrip] = await Promise.all([
+    getEntryOptions(household.id, user.id, base),
     db
       .select({ accountId: transactions.accountId })
       .from(transactions)
       .where(eq(transactions.createdBy, user.id))
       .orderBy(desc(transactions.createdAt))
       .limit(1),
+    getActiveTrip(household.id, user.id, today),
   ]);
+  const accounts = options.accounts;
 
-  if (accountRows.length === 0) {
+  if (accounts.length === 0) {
     return (
       <>
         <PageHeader title="Add" />
@@ -48,16 +60,53 @@ export default async function AddPage({
     );
   }
 
-  const accountIds = new Set(accountRows.map((a) => a.id));
-  const accountId =
-    (params.account && accountIds.has(params.account) && params.account) ||
-    (last[0] && accountIds.has(last[0].accountId) && last[0].accountId) ||
-    accountRows[0].id;
+  const type = params.type === "income" || params.type === "transfer" ? params.type : "expense";
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const spendable = accounts.filter((a) => a.type !== "loan");
+  const goal = options.goals.find((g) => g.id === params.goal);
+  let accountId =
+    (params.account && byId.has(params.account) && params.account) ||
+    (last[0] && byId.has(last[0].accountId) && byId.get(last[0].accountId)!.type !== "loan" && last[0].accountId) ||
+    (spendable[0] ?? accounts[0]).id;
+  let toAccountId = (params.to && byId.has(params.to) && params.to) || "";
+  // Adding to a goal moves money into its account; "account" set to the goal's account means taking money out.
+  const withdrawing = !!goal && params.account === goal.accountId;
+  if (goal && type === "transfer" && !withdrawing) toAccountId = goal.accountId;
+  if (toAccountId === accountId) accountId = spendable.find((a) => a.id !== toAccountId)?.id ?? accountId;
+  // A plain transfer most often goes to savings; debts are paid from their own page.
+  if (!toAccountId) {
+    const others = accounts.filter((a) => a.id !== accountId);
+    toAccountId = (others.find((a) => a.type === "savings") ?? others.find((a) => !isDebtType(a.type)) ?? others[0])?.id ?? "";
+  }
+
+  const trip = options.trips.find((t) => t.id === params.trip) ?? (type === "expense" && activeTrip ? options.trips.find((t) => t.id === activeTrip.id) : undefined);
+  const account = byId.get(accountId)!;
+  const currency =
+    account.currency !== base
+      ? account.currency
+      : params.currency && options.currencies.includes(params.currency)
+        ? params.currency
+        : (trip?.currency ?? base);
+  const toAccount = byId.get(toAccountId);
+  const returnTo = params.return && /^\/(goals|debts|trips|accounts)(\/[0-9a-f-]{36})?$/.test(params.return) ? params.return : undefined;
+
+  const title =
+    type === "income"
+      ? "Add income"
+      : type === "transfer"
+        ? goal
+          ? withdrawing
+            ? `Take from ${goal.name}`
+            : `Add to ${goal.name}`
+          : toAccount && isDebtType(toAccount.type) && params.to
+            ? `Pay ${toAccount.name}`
+            : "Transfer"
+        : "Add expense";
 
   return (
     <>
-      <PageHeader title={params.type === "income" ? "Add income" : "Add expense"} />
-      {params.type !== "income" && !params.saved ? (
+      <PageHeader title={title} />
+      {type === "expense" && !params.saved ? (
         <section className="card mb-6 flex flex-col gap-3 border-accent/40 p-4">
           <p className="text-sm">
             <b>Have a receipt?</b> <span className="text-muted">Scan it and the items are filled in for you.</span>
@@ -70,28 +119,39 @@ export default async function AddPage({
           Saved. Add the next one.
         </p>
       ) : null}
+      {trip && !params.trip && type === "expense" ? (
+        <p className="mb-4 rounded-xl bg-info-soft px-3.5 py-2.5 text-sm text-info">
+          You&apos;re on <b>{trip.name}</b>, so new expenses are in {trip.currency} and tagged with the trip. Change either below.
+        </p>
+      ) : null}
       <TransactionForm
         key={params.saved ? Date.now() : "new"}
         mode="create"
         action={createTransaction}
-        accounts={accountRows.map((a) => ({
-          id: a.id,
-          name: a.name,
-          currency: a.currency,
-          shared: a.visibility === "household",
-        }))}
-        categories={categoryRows.map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: c.color }))}
-        members={members.filter((m) => m.role !== "viewer" || m.id === user.id).map((m) => ({ id: m.id, name: m.name }))}
+        accounts={accounts}
+        categories={options.categories}
+        members={options.members}
+        trips={options.trips}
+        goals={options.goals}
+        baseCurrency={base}
+        currencies={options.currencies}
         initial={{
-          type: params.type === "income" ? "income" : "expense",
+          type,
           amount: "",
-          occurredOn: isValidDate(params.date) ? params.date : todayIn(household.timezone),
+          occurredOn: isValidDate(params.date) ? params.date : today,
           accountId,
+          toAccountId,
+          toAmount: "",
+          currency,
+          baseAmount: "",
+          tripId: trip?.id ?? "",
+          goalId: goal?.id ?? "",
           categoryId: "",
           merchant: "",
           note: "",
           paidBy: user.id,
           shared: false,
+          returnTo,
         }}
       />
     </>

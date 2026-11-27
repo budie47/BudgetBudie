@@ -20,6 +20,7 @@ services:
       TZ: ${TZ:-Asia/Kuala_Lumpur}
       APP_URL: ${APP_URL:-}
       RECEIPT_READER: ${RECEIPT_READER:-local}
+      FX_SOURCE: ${FX_SOURCE:-bnm}
       READER_URL: http://reader:8000
     ports:
       - "${APP_PORT:-3000}:3000"

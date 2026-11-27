@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   allocateProportionally,
+  convertAmount,
+  divideRates,
+  formatRate,
+  impliedRate,
+  isValidRate,
   compareAmounts,
   divideAmount,
   formatAmount,
@@ -78,5 +83,30 @@ describe("formatting", () => {
   it("keeps sen exact where floats would drift", () => {
     expect(formatAmount("0.30")).toBe("0.30");
     expect(formatAmount("100000000000.01")).toBe("100,000,000,000.01");
+  });
+});
+
+describe("exchange rates", () => {
+  it("converts and rounds half up to the sen", () => {
+    expect(convertAmount("450.00", "0.1216970000")).toBe("54.76");
+    expect(convertAmount("100000.00", "0.000225")).toBe("22.50");
+    expect(convertAmount("10.00", "0.12345")).toBe("1.23");
+    expect(convertAmount("10.00", "0.1235")).toBe("1.24");
+  });
+  it("works out the rate from two amounts", () => {
+    expect(impliedRate("450.00", "54.76")).toBe("0.1216888889");
+    expect(impliedRate("0.00", "1.00")).toBe("0.0000000000");
+  });
+  it("divides rates for cross rates", () => {
+    expect(divideRates("0.1216970000", "3.1973")).toBe("0.0380624277");
+  });
+  it("validates and formats rates", () => {
+    expect(isValidRate("0.1217")).toBe(true);
+    expect(isValidRate("0")).toBe(false);
+    expect(isValidRate("-1")).toBe(false);
+    expect(isValidRate("abc")).toBe(false);
+    expect(formatRate("0.1216970000")).toBe("0.1217");
+    expect(formatRate("0.000225")).toBe("0.000225");
+    expect(formatRate("4.1225")).toBe("4.1225");
   });
 });

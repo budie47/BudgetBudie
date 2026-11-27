@@ -27,7 +27,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const savedIds = rows.filter((r) => r.status === "saved").map((r) => r.id);
   const totals = savedIds.length
     ? await db
-        .select({ receiptId: transactions.receiptId, amount: transactions.amount, merchant: transactions.merchant, occurredOn: transactions.occurredOn })
+        .select({ receiptId: transactions.receiptId, amount: transactions.amount, currency: transactions.currency, merchant: transactions.merchant, occurredOn: transactions.occurredOn })
         .from(transactions)
         .where(inArray(transactions.receiptId, savedIds))
     : [];
@@ -131,7 +131,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                     <div className="p-3">
                       <p className="truncate text-sm font-semibold">{entries[0]?.merchant ?? "Receipt"}</p>
                       <p className="tabular text-sm text-muted">
-                        {entries.length ? formatMoney(sumAmounts(entries.map((e) => e.amount)), household.baseCurrency) : ""}
+                        {entries.length ? formatMoney(sumAmounts(entries.map((e) => e.amount)), entries[0].currency) : ""}
                         {entries[0] ? ` · ${formatDate(entries[0].occurredOn)}` : ""}
                       </p>
                     </div>

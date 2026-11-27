@@ -7,9 +7,20 @@ const SYMBOLS: Record<string, string> = {
   USD: "US$",
   THB: "฿",
   IDR: "Rp",
+  PHP: "₱",
+  BND: "B$",
+  VND: "₫",
   EUR: "€",
   GBP: "£",
   JPY: "¥",
+  KRW: "₩",
+  CNY: "CN¥",
+  HKD: "HK$",
+  TWD: "NT$",
+  INR: "₹",
+  AUD: "A$",
+  NZD: "NZ$",
+  CAD: "C$",
 };
 
 export function currencySymbol(currency: string): string {
@@ -127,4 +138,64 @@ export function parseAmount(input: string, opts: { allowNegative?: boolean; allo
   if (value.startsWith("-") && !opts.allowNegative) return { ok: false, error: "The amount can't be negative." };
   if (value === "0.00" && !opts.allowZero) return { ok: false, error: "The amount must be more than 0." };
   return { ok: true, value };
+}
+
+// ---- Exchange rates -----------------------------------------------------------
+// Rates are decimal strings with up to 10 decimals ("0.1216970000"), worked on
+// as BigInt so conversions are exact and round half up to the sen.
+
+const RATE_SCALE = 10;
+const RATE_ONE = BigInt(10) ** BigInt(RATE_SCALE);
+
+function toScaled(value: string, scale: number): bigint {
+  const s = String(value).trim();
+  const negative = s.startsWith("-");
+  const [i = "0", f = ""] = s.replace(/^[-+]/, "").split(".");
+  const n = BigInt((i || "0") + (f + "0".repeat(scale)).slice(0, scale));
+  return negative ? -n : n;
+}
+
+function fromScaled(n: bigint, scale: number): string {
+  const negative = n < BigInt(0);
+  const digits = (negative ? -n : n).toString().padStart(scale + 1, "0");
+  return `${negative ? "-" : ""}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+function divRound(a: bigint, b: bigint): bigint {
+  const negative = a < BigInt(0) !== b < BigInt(0);
+  const [x, y] = [a < BigInt(0) ? -a : a, b < BigInt(0) ? -b : b];
+  const q = (x * BigInt(2) + y) / (y * BigInt(2));
+  return negative ? -q : q;
+}
+
+/** True for a usable rate: a positive decimal. */
+export function isValidRate(rate: string | null | undefined): rate is string {
+  return !!rate && /^\d{1,10}(\.\d{1,10})?$/.test(rate) && toScaled(rate, RATE_SCALE) > BigInt(0);
+}
+
+/** 450.00 THB at 0.1216970000 MYR per THB → "54.76". */
+export function convertAmount(amount: string, rate: string): string {
+  return fromSen(divRound(toSen(amount) * toScaled(rate, RATE_SCALE), RATE_ONE));
+}
+
+/** The rate implied by two amounts: 54.76 / 450.00 → "0.1216888889". */
+export function impliedRate(amount: string, converted: string): string {
+  const a = toSen(amount);
+  if (a === BigInt(0)) return fromScaled(BigInt(0), RATE_SCALE);
+  return fromScaled(divRound(toSen(converted) * RATE_ONE, a), RATE_SCALE);
+}
+
+/** a / b for two rates, e.g. a cross rate through ringgit. */
+export function divideRates(a: string, b: string): string {
+  const d = toScaled(b, RATE_SCALE);
+  if (d === BigInt(0)) return fromScaled(BigInt(0), RATE_SCALE);
+  return fromScaled(divRound(toScaled(a, RATE_SCALE) * RATE_ONE, d), RATE_SCALE);
+}
+
+/** Short form for showing a rate: 4 decimals, or 4 significant digits for tiny rates like IDR. */
+export function formatRate(rate: string): string {
+  const n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 0.01) return n.toFixed(4);
+  return n.toPrecision(4).replace(/0+$/, "");
 }

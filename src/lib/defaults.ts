@@ -32,14 +32,27 @@ export const STARTER_INCOME_CATEGORIES: { name: string; color: string }[] = [
   { name: "Other income", color: "#8A9A93" },
 ];
 
-export const ACCOUNT_TYPES: { value: "bank" | "cash" | "ewallet" | "credit_card" | "savings"; label: string; hint: string }[] =
-  [
-    { value: "bank", label: "Bank account", hint: "Current or savings account you spend from" },
-    { value: "cash", label: "Cash", hint: "Wallet or purse" },
-    { value: "ewallet", label: "e-Wallet", hint: "Touch 'n Go, GrabPay, Boost, ShopeePay" },
-    { value: "credit_card", label: "Credit card", hint: "Enter what you owe as a negative opening balance" },
-    { value: "savings", label: "Savings", hint: "Fixed deposit, ASB, Tabung Haji, other savings" },
-  ];
+export type AccountTypeValue = "bank" | "cash" | "ewallet" | "credit_card" | "savings" | "loan" | "asset";
+
+export const ACCOUNT_TYPES: { value: AccountTypeValue; label: string; hint: string }[] = [
+  { value: "bank", label: "Bank account", hint: "Current or savings account you spend from" },
+  { value: "cash", label: "Cash", hint: "Wallet or purse, including travel cash in another currency" },
+  { value: "ewallet", label: "e-Wallet", hint: "Touch 'n Go, GrabPay, Boost, ShopeePay" },
+  { value: "credit_card", label: "Credit card", hint: "Spending on it adds to what you owe; paying it off is a transfer" },
+  { value: "savings", label: "Savings", hint: "Savings account, fixed deposit, ASB, Tabung Haji" },
+  { value: "asset", label: "Other asset", hint: "EPF, investments or anything you update by hand" },
+  { value: "loan", label: "Loan", hint: "Car loan, housing loan, PTPTN or personal loan" },
+];
+
+/** Accounts whose balance is money owed. */
+export function isDebtType(type: string): boolean {
+  return type === "loan" || type === "credit_card";
+}
+
+/** Accounts that count as saving when money moves into them. */
+export function isSavingsType(type: string): boolean {
+  return type === "savings" || type === "asset";
+}
 
 export function accountTypeLabel(type: string): string {
   return ACCOUNT_TYPES.find((t) => t.value === type)?.label ?? type;
@@ -86,4 +99,31 @@ export const TIMEZONES = [
   "UTC",
 ];
 
-export const CURRENCIES = ["MYR", "SGD", "IDR", "THB", "PHP", "BND", "USD", "EUR", "GBP", "AUD", "JPY"];
+// The base currency choices, and every currency Bank Negara Malaysia publishes a daily rate for.
+export const CURRENCIES = [
+  "MYR", "SGD", "THB", "IDR", "PHP", "BND", "VND", "KHR", "MMK",
+  "USD", "EUR", "GBP", "AUD", "NZD", "JPY", "KRW", "CNY", "HKD", "TWD",
+  "INR", "PKR", "NPR", "SAR", "AED", "EGP", "CAD", "CHF",
+];
+
+export const CURRENCY_NAMES: Record<string, string> = {
+  MYR: "Malaysian ringgit", SGD: "Singapore dollar", THB: "Thai baht", IDR: "Indonesian rupiah",
+  PHP: "Philippine peso", BND: "Brunei dollar", VND: "Vietnamese dong", KHR: "Cambodian riel",
+  MMK: "Myanmar kyat", USD: "US dollar", EUR: "Euro", GBP: "British pound", AUD: "Australian dollar",
+  NZD: "New Zealand dollar", JPY: "Japanese yen", KRW: "Korean won", CNY: "Chinese yuan",
+  HKD: "Hong Kong dollar", TWD: "Taiwan dollar", INR: "Indian rupee", PKR: "Pakistani rupee",
+  NPR: "Nepalese rupee", SAR: "Saudi riyal", AED: "UAE dirham", EGP: "Egyptian pound",
+  CAD: "Canadian dollar", CHF: "Swiss franc",
+};
+
+export const DEBT_KINDS: { value: "hire_purchase" | "housing" | "ptptn" | "personal" | "other"; label: string }[] = [
+  { value: "hire_purchase", label: "Car loan (hire purchase)" },
+  { value: "housing", label: "Housing loan" },
+  { value: "ptptn", label: "PTPTN" },
+  { value: "personal", label: "Personal loan" },
+  { value: "other", label: "Other debt" },
+];
+
+export function debtKindLabel(kind: string | null): string {
+  return DEBT_KINDS.find((k) => k.value === kind)?.label ?? "Loan";
+}

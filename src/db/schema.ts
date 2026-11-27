@@ -5,6 +5,8 @@ import {
   date,
   index,
   integer,
+  primaryKey,
+  smallint,
   jsonb,
   numeric,
   pgEnum,
@@ -20,9 +22,14 @@ import {
 const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
 
 export const userRole = pgEnum("user_role", ["owner", "member", "viewer"]);
-export const accountType = pgEnum("account_type", ["bank", "cash", "ewallet", "credit_card", "savings"]);
+// "loan" and "credit_card" accounts are debts: their balance is negative while money is owed.
+// "asset" is for balances you update by hand, such as EPF or ASB.
+export const accountType = pgEnum("account_type", ["bank", "cash", "ewallet", "credit_card", "savings", "loan", "asset"]);
+export const debtKind = pgEnum("debt_kind", ["hire_purchase", "housing", "ptptn", "personal", "other"]);
 export const categoryKind = pgEnum("category_kind", ["expense", "income"]);
-export const transactionType = pgEnum("transaction_type", ["expense", "income"]);
+// A transfer moves money from one account to another, including paying a debt
+// or saving towards a goal. It is never counted as spending or income.
+export const transactionType = pgEnum("transaction_type", ["expense", "income", "transfer"]);
 // "private" means only the owner sees it; "household" means every member does.
 export const visibility = pgEnum("visibility", ["private", "household"]);
 
@@ -104,9 +111,22 @@ export const accounts = pgTable(
     openingBalance: money("opening_balance").notNull().default("0"),
     visibility: visibility("visibility").notNull().default("private"),
     archived: boolean("archived").notNull().default(false),
+    // Debt details, for loans and credit cards.
+    debtKind: debtKind("debt_kind"),
+    // The amount first borrowed, to show how much has been paid off.
+    originalAmount: money("original_amount"),
+    // Yearly interest rate in percent, e.g. 3.25. Zero when the balance
+    // already includes the interest, as with most hire purchase loans.
+    interestRate: numeric("interest_rate", { precision: 6, scale: 3 }),
+    monthlyPayment: money("monthly_payment"),
+    // Day of the month a payment is due, 1 to 31 (31 means the last day).
+    dueDay: smallint("due_day"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("accounts_household_idx").on(t.householdId)],
+  (t) => [
+    index("accounts_household_idx").on(t.householdId),
+    check("accounts_due_day_range", sql`${t.dueDay} between 1 and 31`),
+  ],
 );
 
 export const categories = pgTable(
@@ -126,6 +146,72 @@ export const categories = pgTable(
   (t) => [index("categories_household_idx").on(t.householdId)],
 );
 
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    // In the currency of the goal's account.
+    targetAmount: money("target_amount").notNull(),
+    // Money already put aside before the goal was created.
+    startingAmount: money("starting_amount").notNull().default("0"),
+    targetDate: date("target_date", { mode: "string" }),
+    // Where the money is kept. Transfers into this account tagged with the
+    // goal add to it; transfers out of it tagged with the goal take from it.
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    color: varchar("color", { length: 7 }).notNull(),
+    visibility: visibility("visibility").notNull().default("private"),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("goals_target_positive", sql`${t.targetAmount} > 0`), index("goals_household_idx").on(t.householdId)],
+);
+
+export const trips = pgTable(
+  "trips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    // Filled in for new entries while the trip is on.
+    currency: varchar("currency", { length: 3 }).notNull(),
+    // Optional spending limit for the whole trip, in the base currency.
+    budget: money("budget"),
+    visibility: visibility("visibility").notNull().default("private"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("trips_dates_order", sql`${t.endDate} >= ${t.startDate}`), index("trips_household_idx").on(t.householdId)],
+);
+
+// Daily rates fetched from Bank Negara Malaysia, cached so each is only
+// fetched once. Stored as ringgit per 1 unit of the currency.
+export const exchangeRates = pgTable(
+  "exchange_rates",
+  {
+    currency: varchar("currency", { length: 3 }).notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    myrPerUnit: numeric("myr_per_unit", { precision: 20, scale: 10 }).notNull(),
+    source: text("source").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.currency, t.date] })],
+);
+
 export const transactions = pgTable(
   "transactions",
   {
@@ -134,13 +220,27 @@ export const transactions = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: "cascade" }),
     type: transactionType("type").notNull(),
-    // Always positive; the type says which way the money moved.
+    // Always positive; the type says which way the money moved. The amount is
+    // in `currency`, which is the account's currency or, for spending abroad
+    // from a base-currency account, the foreign currency.
     amount: money("amount").notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("MYR"),
+    // The amount in the household's base currency (RM), used for budgets and
+    // totals. Equal to `amount` unless the entry is in a foreign currency.
+    baseAmount: money("base_amount").notNull(),
+    // Base currency per 1 unit of `currency`, as used for `baseAmount`.
+    fxRate: numeric("fx_rate", { precision: 20, scale: 10 }),
     occurredOn: date("occurred_on", { mode: "string" }).notNull(),
     accountId: uuid("account_id")
       .notNull()
       .references(() => accounts.id),
+    // Transfers only: where the money went, and how much arrived there in that
+    // account's currency.
+    toAccountId: uuid("to_account_id").references(() => accounts.id),
+    toAmount: money("to_amount"),
+    // A transfer into (or out of) a savings goal's account.
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    tripId: uuid("trip_id").references(() => trips.id, { onDelete: "set null" }),
     categoryId: uuid("category_id").references(() => categories.id),
     merchant: text("merchant"),
     note: text("note"),
@@ -161,8 +261,12 @@ export const transactions = pgTable(
   },
   (t) => [
     check("transactions_amount_positive", sql`${t.amount} > 0`),
+    check("transactions_to_amount_positive", sql`${t.toAmount} > 0`),
     index("transactions_household_date_idx").on(t.householdId, t.occurredOn),
     index("transactions_account_idx").on(t.accountId),
+    index("transactions_to_account_idx").on(t.toAccountId),
+    index("transactions_goal_idx").on(t.goalId),
+    index("transactions_trip_idx").on(t.tripId),
     index("transactions_category_idx").on(t.categoryId),
     index("transactions_receipt_idx").on(t.receiptId),
   ],
@@ -248,6 +352,9 @@ export type Budget = typeof budgets.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
 export type LineItem = typeof lineItems.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
+export type Goal = typeof goals.$inferSelect;
+export type Trip = typeof trips.$inferSelect;
+export type DebtKind = (typeof debtKind.enumValues)[number];
 export type Visibility = (typeof visibility.enumValues)[number];
 export type UserRole = (typeof userRole.enumValues)[number];
 export type AccountType = (typeof accountType.enumValues)[number];

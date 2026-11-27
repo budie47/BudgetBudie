@@ -72,3 +72,49 @@ export function formatDate(dateStr: string): string {
     new Date(`${dateStr}T00:00:00Z`),
   );
 }
+
+export function addDays(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Whole days from `from` to `to`; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** The due date in `month` for a due day, moved back to the last day of short months. */
+export function dueDateIn(month: string, dueDay: number): string {
+  const { end } = monthRange(month);
+  const day = Math.min(dueDay, Number(end.slice(8, 10)));
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+/** The next due date on or after `today`, and the one before it. */
+export function dueDates(today: string, dueDay: number): { next: string; previous: string } {
+  const month = today.slice(0, 7);
+  const thisMonth = dueDateIn(month, dueDay);
+  const next = thisMonth >= today ? thisMonth : dueDateIn(shiftMonth(month, 1), dueDay);
+  return { next, previous: dueDateIn(shiftMonth(next.slice(0, 7), -1), dueDay) };
+}
+
+/** "Mar 2030" */
+export function formatShortMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-MY", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, 1)),
+  );
+}
+
+/** "5 Dec" */
+export function formatDayMonth(dateStr: string): string {
+  return new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${dateStr}T00:00:00Z`),
+  );
+}
+
+/** "20 Dec – 24 Dec 2026", or with both years when they differ. */
+export function formatDateRange(start: string, end: string): string {
+  return start.slice(0, 4) === end.slice(0, 4) ? `${formatDayMonth(start)} – ${formatDate(end)}` : `${formatDate(start)} – ${formatDate(end)}`;
+}

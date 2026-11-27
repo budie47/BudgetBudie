@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, households, lineItems, receipts, transactions } from "@/db/schema";
+import { categories, lineItems, receipts, transactions } from "@/db/schema";
 import { suggestCategories } from "./receipt-categories";
 import { checkTotals, parseReceipt, type OcrLine } from "./receipt-parser";
 import { RECEIPTS_DIR, type ReceiptDraft } from "./receipts";
@@ -76,8 +76,9 @@ async function processNext(): Promise<boolean> {
 }
 
 async function buildDraft(householdId: string, lines: OcrLine[]): Promise<ReceiptDraft> {
-  const [household] = await db.select().from(households).where(eq(households.id, householdId)).limit(1);
-  const parsed = parseReceipt(lines, household?.baseCurrency ?? "MYR");
+  // An empty currency means the receipt doesn't say; the review screen then
+  // uses the currency of a trip you're on, or the base currency.
+  const parsed = parseReceipt(lines, "");
   const cats = await db
     .select({ id: categories.id, name: categories.name })
     .from(categories)

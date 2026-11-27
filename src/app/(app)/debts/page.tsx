@@ -1,0 +1,87 @@
+import { Plus } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DebtCard } from "@/components/debt-card";
+import { PageHeader } from "@/components/page-header";
+import { PlanTabs } from "@/components/plan-tabs";
+import { canWrite, requireUser } from "@/lib/auth";
+import { todayIn } from "@/lib/dates";
+import { getDebts } from "@/lib/debts";
+import { formatMoney, sumAmounts } from "@/lib/money";
+
+export const metadata: Metadata = { title: "Debts" };
+
+export default async function DebtsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  const { user, household } = await requireUser();
+  const { saved } = await searchParams;
+  const today = todayIn(household.timezone);
+  const debts = await getDebts(household.id, user.id, today);
+  const base = household.baseCurrency;
+  const inBase = debts.filter((d) => d.currency === base);
+  const owed = sumAmounts(inBase.map((d) => d.owed));
+  const paid = sumAmounts(inBase.map((d) => d.paidThisMonth));
+  const writer = canWrite(user);
+  const loans = debts.filter((d) => d.type === "loan");
+  const cards = debts.filter((d) => d.type === "credit_card");
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={`${formatMoney(paid, base)} paid this month`}
+        title="Debts"
+        action={
+          writer ? (
+            <Link href="/accounts/new?type=loan&return=%2Fdebts" className="btn-primary">
+              <Plus size={16} aria-hidden="true" /> Debt
+            </Link>
+          ) : null
+        }
+      />
+      <PlanTabs active="/debts" />
+      {saved ? (
+        <p role="status" className="mb-4 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent">
+          Payment saved.
+        </p>
+      ) : null}
+      {debts.length ? (
+        <>
+          <div className="card mb-5 p-5">
+            <p className="text-sm text-muted">Total owed</p>
+            <p className="tabular font-display text-3xl font-extrabold">{formatMoney(owed, base)}</p>
+            <p className="mt-1 text-sm text-muted">
+              Balances go down as you record payments. Payoff dates are estimated from your monthly instalments.
+            </p>
+          </div>
+          {[
+            ["Loans", loans],
+            ["Credit cards", cards],
+          ].map(([label, list]) =>
+            (list as typeof debts).length ? (
+              <section key={label as string} className="mb-6">
+                <h2 className="mb-2 px-1 font-sans text-xs font-bold tracking-wider text-muted uppercase">{label as string}</h2>
+                <div className="flex flex-col gap-3">
+                  {(list as typeof debts).map((d) => (
+                    <DebtCard key={d.id} d={d} canPay={writer} />
+                  ))}
+                </div>
+              </section>
+            ) : null,
+          )}
+        </>
+      ) : (
+        <div className="card flex flex-col gap-3 p-5">
+          <p className="font-semibold">No debts tracked.</p>
+          <p className="text-sm text-muted">
+            Add a car loan, housing loan, PTPTN or personal loan to see what&apos;s left, when payments are due and when
+            you&apos;ll be debt-free. Credit cards you add under Accounts show up here too.
+          </p>
+          {writer ? (
+            <Link href="/accounts/new?type=loan&return=%2Fdebts" className="btn-primary self-start">
+              Add a debt
+            </Link>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}

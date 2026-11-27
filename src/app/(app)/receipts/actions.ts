@@ -9,9 +9,11 @@ import { categories, lineItems, receipts, transactions, users } from "@/db/schem
 import type { FormState } from "@/components/form-bits";
 import { requireUser } from "@/lib/auth";
 import { isValidDate } from "@/lib/dates";
+import { resolveBaseAmount } from "@/lib/fx";
 import { allocateProportionally, compareAmounts, parseAmount, subtractAmounts, sumAmounts } from "@/lib/money";
 import { getVisibleAccount, isUuid } from "@/lib/queries";
 import { deleteReceiptFile } from "@/lib/receipts";
+import { getVisibleTrip } from "@/lib/trips";
 
 const ItemSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -28,6 +30,10 @@ const PayloadSchema = z.object({
   paidBy: z.string(),
   share: z.boolean(),
   total: z.string(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  // The total in the base currency when typed by hand; empty uses the day's rate.
+  baseTotal: z.string().max(20).optional().default(""),
+  tripId: z.string().optional().default(""),
   items: z.array(ItemSchema).max(200),
 });
 
@@ -61,9 +67,25 @@ export async function saveReceipt(_prev: FormState, formData: FormData): Promise
 
   if (!isValidDate(payload.date)) return { error: "Choose the receipt date." };
   const account = isUuid(payload.accountId) ? await getVisibleAccount(household.id, user.id, payload.accountId) : null;
-  if (!account || account.archived) return { error: "Choose the account you paid from." };
+  if (!account || account.archived || account.type === "loan") return { error: "Choose the account you paid from." };
   const total = parseAmount(payload.total);
   if (!total.ok) return { error: `Total: ${total.error}` };
+  const base = household.baseCurrency;
+  const currency = payload.currency;
+  if (currency !== account.currency && account.currency !== base) {
+    return { error: `${account.name} is in ${account.currency}. Choose ${account.currency}, or pay from a ${base} account.` };
+  }
+  const converted = await resolveBaseAmount({
+    householdId: household.id,
+    base,
+    currency,
+    amount: total.value,
+    date: payload.date,
+    typed: payload.baseTotal,
+  });
+  if (!converted.ok) return { error: converted.error };
+  const trip = payload.tripId && isUuid(payload.tripId) ? await getVisibleTrip(household.id, user.id, payload.tripId) : null;
+  if (payload.tripId && !trip) return { error: "Choose the trip again." };
 
   let paidBy = user.id;
   if (payload.paidBy && payload.paidBy !== user.id) {
@@ -102,8 +124,10 @@ export async function saveReceipt(_prev: FormState, formData: FormData): Promise
   const shares = allocateProportionally(subtotals, adjustment);
   const amounts = subtotals.map((s, i) => sumAmounts([s, shares[i]]));
   if (amounts.some((a) => compareAmounts(a, "0") <= 0)) {
-    return { error: "A category would end up at RM 0 or less. Check the item amounts and the total." };
+    return { error: "A category would end up at 0 or less. Check the item amounts and the total." };
   }
+  // Each entry's share of the total in the base currency, adding up exactly.
+  const baseAmounts = currency === base ? amounts : allocateProportionally(amounts, converted.baseAmount);
 
   const shared = account.visibility === "household" || payload.share;
   const merchant = payload.merchant || null;
@@ -118,7 +142,10 @@ export async function saveReceipt(_prev: FormState, formData: FormData): Promise
           householdId: household.id,
           type: "expense",
           amount: amounts[i],
-          currency: account.currency,
+          currency,
+          baseAmount: baseAmounts[i],
+          fxRate: converted.fxRate,
+          tripId: trip?.id ?? null,
           occurredOn: payload.date,
           accountId: account.id,
           categoryId: key || null,

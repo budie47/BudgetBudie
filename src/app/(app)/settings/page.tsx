@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/form-bits";
 import { requireUser } from "@/lib/auth";
 import { formatBytes, getBackupStatus } from "@/lib/backup-status";
+import { fxEnabled } from "@/lib/fx";
 import { logout } from "../../login/actions";
 import { HouseholdForm, PasswordForm, ProfileForm } from "./forms";
 
@@ -45,6 +46,14 @@ export default async function SettingsPage() {
           </span>
           <ChevronRight className="text-muted" aria-hidden="true" />
         </Link>
+
+        <Section title="Exchange rates">
+          <p className="text-sm text-muted">
+            {fxEnabled()
+              ? "Amounts in other currencies are converted with Bank Negara Malaysia's daily noon rate. Only the currency code and month are sent to fetch it, and each rate is kept on your server. You can always type the amount from your card statement instead."
+              : `Fetching rates is turned off on this server (FX_SOURCE=off). Amounts in other currencies use your last rate for that currency, or the ${household.baseCurrency} amount you type.`}
+          </p>
+        </Section>
 
         <Section title="Backups">
           {backup ? (

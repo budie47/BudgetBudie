@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BudgetRow } from "@/components/budget-row";
 import { PageHeader } from "@/components/page-header";
+import { PlanTabs } from "@/components/plan-tabs";
 import { canWrite, requireUser } from "@/lib/auth";
 import { getBudgetStatuses } from "@/lib/budgets";
 import { daysLeftInMonth, formatMonth, isValidMonth, shiftMonth, todayIn } from "@/lib/dates";
@@ -39,6 +40,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
           ) : null
         }
       />
+      <PlanTabs active="/budgets" />
 
       <div className="mb-4 flex items-center gap-1">
         <Link href={`/budgets?month=${shiftMonth(month, -1)}`} className="btn-ghost px-3" aria-label="Previous month">

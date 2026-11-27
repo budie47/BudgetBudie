@@ -75,7 +75,7 @@ export async function getBudgetStatuses(householdId: string, userId: string, mon
       paidBy: transactions.paidBy,
       payerName: users.name,
       month: sql<string>`to_char(${transactions.occurredOn}, 'YYYY-MM')`,
-      total: sql<string>`sum(${transactions.amount})`,
+      total: sql<string>`sum(${transactions.baseAmount})`,
     })
     .from(transactions)
     .innerJoin(users, eq(users.id, transactions.paidBy))

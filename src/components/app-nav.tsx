@@ -9,14 +9,19 @@ import { Logo, Wordmark } from "./logo";
 const MAIN = [
   { href: "/", label: "Home", icon: Home },
   { href: "/activity", label: "Activity", icon: List },
-  { href: "/budgets", label: "Budgets", icon: PiggyBank },
+  // Budgets, savings goals, debts and trips.
+  { href: "/budgets", label: "Plan", icon: PiggyBank },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/receipts", label: "Receipts", icon: Receipt },
 ] as const;
 
+const PLAN_PATHS = ["/budgets", "/goals", "/debts", "/trips"];
+
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  if (href === "/") return pathname === "/";
+  const paths = href === "/budgets" ? PLAN_PATHS : [href];
+  return paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 type NavProps = { householdName: string; userName: string; userId: string; canAdd: boolean };
