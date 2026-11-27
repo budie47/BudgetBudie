@@ -38,7 +38,7 @@ export function TransactionRow({ t, showPayer = false }: { t: ActivityRow; showP
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{title}</span>
         <span className="block truncate text-sm text-muted">
-          {[t.merchant ? t.categoryName : null, t.accountName, showPayer ? t.paidByName.split(" ")[0] : null, t.note]
+          {[t.merchant ? t.categoryName : null, t.accountName, showPayer ? t.paidByName.split(" ")[0] : null, t.receiptId ? "receipt" : null, t.note]
             .filter(Boolean)
             .join(" · ")}
         </span>

@@ -1,6 +1,9 @@
-import { AlertTriangle, ArrowRight, Plus } from "lucide-react";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { AlertTriangle, ArrowRight, Plus, ScanLine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { db } from "@/db";
+import { receipts } from "@/db/schema";
 import { Avatar } from "@/components/avatar";
 import { BudgetRow } from "@/components/budget-row";
 import { PageHeader } from "@/components/page-header";
@@ -22,13 +25,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const { start, end } = monthRange(month);
   const cur = household.baseCurrency;
 
-  const [totals, budgetRows, accountRows, recent, members] = await Promise.all([
+  const [totals, budgetRows, accountRows, recent, members, receiptCounts] = await Promise.all([
     getMonthTotals(household.id, user.id, start, end),
     getBudgetStatuses(household.id, user.id, month),
     getAccountsWithBalances(household.id, user.id),
     getActivity(household.id, user.id, {}, 6),
     getMembers(household.id),
+    db
+      .select({ status: receipts.status, n: sql<number>`count(*)::int` })
+      .from(receipts)
+      .where(and(eq(receipts.uploadedBy, user.id), inArray(receipts.status, ["queued", "reading", "ready", "failed"])))
+      .groupBy(receipts.status),
   ]);
+  const toReview = receiptCounts.filter((c) => c.status === "ready" || c.status === "failed").reduce((a, c) => a + c.n, 0);
+  const reading = receiptCounts.filter((c) => c.status === "queued" || c.status === "reading").reduce((a, c) => a + c.n, 0);
 
   const budgetTotal = sumAmounts(budgetRows.map((b) => b.available));
   const budgetSpent = sumAmounts(budgetRows.map((b) => b.spent));
@@ -74,6 +84,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </Link>
           </div>
         </div>
+      ) : null}
+
+      {toReview || reading ? (
+        <Link
+          href="/receipts"
+          className="mb-5 flex items-center gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm font-semibold text-info transition hover:brightness-95"
+        >
+          <ScanLine size={18} aria-hidden="true" />
+          <span className="flex-1">
+            {toReview ? `${toReview} receipt${toReview === 1 ? "" : "s"} ready to review` : ""}
+            {toReview && reading ? " · " : ""}
+            {reading ? `${reading} being read` : ""}
+          </span>
+          <span>Review ›</span>
+        </Link>
       ) : null}
 
       {alerts.length ? (

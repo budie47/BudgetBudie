@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -146,6 +147,9 @@ export const transactions = pgTable(
     // Entries in a shared account are always visible to the household; this
     // shares a single entry from a private account.
     visibility: visibility("visibility").notNull().default("private"),
+    // Set when the entry came from a scanned receipt; one receipt can become
+    // several entries when its items are in different categories.
+    receiptId: uuid("receipt_id"),
     paidBy: uuid("paid_by")
       .notNull()
       .references(() => users.id),
@@ -160,7 +164,53 @@ export const transactions = pgTable(
     index("transactions_household_date_idx").on(t.householdId, t.occurredOn),
     index("transactions_account_idx").on(t.accountId),
     index("transactions_category_idx").on(t.categoryId),
+    index("transactions_receipt_idx").on(t.receiptId),
   ],
+);
+
+export const receiptStatus = pgEnum("receipt_status", ["queued", "reading", "ready", "failed", "saved"]);
+
+export const receipts = pgTable(
+  "receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    uploadedBy: uuid("uploaded_by")
+      .notNull()
+      .references(() => users.id),
+    // Relative to the receipts folder, e.g. "<household>/2026/11/<id>.jpg".
+    filePath: text("file_path").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    status: receiptStatus("status").notNull().default("queued"),
+    error: text("error"),
+    // OCR lines and the parsed draft, kept so a bad read can be checked or re-run.
+    ocr: jsonb("ocr"),
+    draft: jsonb("draft"),
+    readMs: integer("read_ms"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("receipts_household_status_idx").on(t.householdId, t.status)],
+);
+
+export const lineItems = pgTable(
+  "line_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // The line exactly as read from the receipt.
+    rawText: text("raw_text"),
+    quantity: numeric("quantity", { precision: 10, scale: 3 }),
+    amount: money("amount").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("line_items_transaction_idx").on(t.transactionId)],
 );
 
 export const budgets = pgTable(
@@ -195,6 +245,8 @@ export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type Budget = typeof budgets.$inferSelect;
+export type Receipt = typeof receipts.$inferSelect;
+export type LineItem = typeof lineItems.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type Visibility = (typeof visibility.enumValues)[number];
 export type UserRole = (typeof userRole.enumValues)[number];

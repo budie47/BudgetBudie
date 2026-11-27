@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
+import { ReceiptUpload } from "@/components/receipt-upload";
 import { TransactionForm } from "@/components/transaction-form";
 import { canWrite, requireUser } from "@/lib/auth";
 import { isValidDate, todayIn } from "@/lib/dates";
@@ -56,6 +57,14 @@ export default async function AddPage({
   return (
     <>
       <PageHeader title={params.type === "income" ? "Add income" : "Add expense"} />
+      {params.type !== "income" && !params.saved ? (
+        <section className="card mb-6 flex flex-col gap-3 border-accent/40 p-4">
+          <p className="text-sm">
+            <b>Have a receipt?</b> <span className="text-muted">Scan it and the items are filled in for you.</span>
+          </p>
+          <ReceiptUpload compact />
+        </section>
+      ) : null}
       {params.saved ? (
         <p role="status" className="mb-4 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent">
           Saved. Add the next one.

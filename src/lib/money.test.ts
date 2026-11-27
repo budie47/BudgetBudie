@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  allocateProportionally,
   compareAmounts,
   divideAmount,
   formatAmount,
@@ -63,6 +64,15 @@ describe("formatting", () => {
     expect(divideAmount("10.00", 3)).toBe("3.33");
     expect(percentOf("980", "1200")).toBe(81.6);
     expect(percentOf("5", "0")).toBe(100);
+  });
+
+  it("allocates adjustments proportionally and exactly", () => {
+    expect(allocateProportionally(["64.95", "18.90"], "5.03")).toEqual(["3.90", "1.13"]);
+    expect(allocateProportionally(["10.00", "10.00", "10.00"], "1.00")).toEqual(["0.34", "0.33", "0.33"]);
+    expect(allocateProportionally(["83.87"], "-0.02")).toEqual(["-0.02"]);
+    expect(allocateProportionally(["0.00"], "5.00")).toEqual(["5.00"]);
+    const parts = allocateProportionally(["12.50", "9.00", "2.50"], "5.10");
+    expect(sumAmounts(parts)).toBe("5.10");
   });
 
   it("keeps sen exact where floats would drift", () => {

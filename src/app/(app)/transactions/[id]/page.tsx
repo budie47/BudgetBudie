@@ -1,13 +1,14 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
-import { categories, users } from "@/db/schema";
+import { categories, lineItems, users } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { TransactionForm } from "@/components/transaction-form";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toFixed2 } from "@/lib/money";
 import { canEditTransaction, getAccountsWithBalances, getCategories, getMembers, getTransactionFor, isUuid } from "@/lib/queries";
 import { updateTransaction } from "../actions";
 import { DeleteTransaction } from "./delete-transaction";
@@ -20,6 +21,32 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   if (!isUuid(id)) notFound();
   const t = await getTransactionFor(household.id, user.id, id);
   if (!t) notFound();
+  const items = t.receiptId
+    ? await db.select().from(lineItems).where(eq(lineItems.transactionId, t.id)).orderBy(asc(lineItems.sortOrder))
+    : [];
+  const receiptSection = t.receiptId ? (
+    <section className="card mt-6 flex flex-col gap-2 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-sans text-sm font-bold">From a scanned receipt</h2>
+        <Link href={`/receipts/${t.receiptId}`} className="text-sm font-semibold text-accent">
+          View receipt
+        </Link>
+      </div>
+      {items.length ? (
+        <ul className="flex flex-col gap-1 text-sm">
+          {items.map((i) => (
+            <li key={i.id} className="flex justify-between gap-3">
+              <span className="text-muted">
+                {i.name}
+                {i.quantity && Number(i.quantity) !== 1 ? ` × ${Number(i.quantity)}` : ""}
+              </span>
+              <span className="tabular">{toFixed2(i.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  ) : null;
 
   if (!canEditTransaction(t, user.id, user.role)) {
     const [[category], [payer], [creator]] = await Promise.all([
@@ -49,6 +76,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             </div>
           ))}
         </dl>
+        {receiptSection}
         <p className="mt-4 text-sm text-muted">Only the person who added this entry can change it.</p>
       </>
     );
@@ -91,6 +119,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           shared: t.visibility === "household",
         }}
       />
+      {receiptSection}
       <DeleteTransaction id={t.id} />
     </>
   );

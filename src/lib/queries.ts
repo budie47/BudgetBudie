@@ -176,6 +176,7 @@ export type ActivityRow = {
   categoryColor: string | null;
   paidById: string;
   paidByName: string;
+  receiptId: string | null;
 };
 
 function escapeLike(value: string) {
@@ -214,6 +215,7 @@ export async function getActivity(householdId: string, userId: string, filters: 
       categoryColor: categories.color,
       paidById: transactions.paidBy,
       paidByName: payers.name,
+      receiptId: transactions.receiptId,
     })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))

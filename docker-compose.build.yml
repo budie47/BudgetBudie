@@ -9,3 +9,7 @@ services:
         APP_VERSION: ${APP_VERSION:-local}
   backup:
     image: budgetbudie:local
+  reader:
+    image: budgetbudie-reader:local
+    build:
+      context: ./reader

@@ -1,6 +1,6 @@
 "use client";
 
-import { Home, List, PiggyBank, Plus, Settings, Wallet } from "lucide-react";
+import { Home, List, PiggyBank, Plus, Receipt, Settings, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar } from "./avatar";
@@ -12,6 +12,7 @@ const MAIN = [
   { href: "/budgets", label: "Budgets", icon: PiggyBank },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/receipts", label: "Receipts", icon: Receipt },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -34,7 +35,7 @@ export function SideNav({ householdName, userName, userId, canAdd }: NavProps) {
         </Link>
       ) : null}
       <nav className="flex flex-col gap-1" aria-label="Main">
-        {MAIN.map(({ href, label, icon: Icon }) => {
+        {[MAIN[0], MAIN[1], MAIN[5], MAIN[2], MAIN[3], MAIN[4]].map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <Link

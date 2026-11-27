@@ -83,6 +83,27 @@ export function divideAmount(value: string, parts: number): string {
   return fromSen(toSen(value) / BigInt(parts));
 }
 
+/**
+ * Spreads `adjustment` (tax, service charge, rounding…) over `parts` in
+ * proportion to their size, to the sen. Any leftover sen goes to the largest
+ * part, so the results always add up exactly.
+ */
+export function allocateProportionally(parts: string[], adjustment: string): string[] {
+  const sen = parts.map(toSen);
+  const adj = toSen(adjustment);
+  const total = sen.reduce((a, b) => a + b, BigInt(0));
+  if (!parts.length) return [];
+  if (total === BigInt(0)) return sen.map((_, i) => fromSen(i === 0 ? adj : BigInt(0)));
+  const shares = sen.map((p) => (adj * p) / total);
+  const remainder = adj - shares.reduce((a, b) => a + b, BigInt(0));
+  let largest = 0;
+  sen.forEach((p, i) => {
+    if (p > sen[largest]) largest = i;
+  });
+  shares[largest] += remainder;
+  return shares.map(fromSen);
+}
+
 /** Percentage of `part` in `whole`, for progress bars only. */
 export function percentOf(part: string, whole: string): number {
   const w = toSen(whole);

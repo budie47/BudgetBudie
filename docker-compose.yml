@@ -19,6 +19,8 @@ services:
       DATABASE_URL: postgres://budgetbudie:${POSTGRES_PASSWORD}@db:5432/budgetbudie
       TZ: ${TZ:-Asia/Kuala_Lumpur}
       APP_URL: ${APP_URL:-}
+      RECEIPT_READER: ${RECEIPT_READER:-local}
+      READER_URL: http://reader:8000
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
@@ -30,6 +32,14 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 3
+
+  # Reads receipt photos and PDFs on this machine. Nothing leaves your network.
+  reader:
+    image: ghcr.io/budie47/budgetbudie-reader:${BUDGETBUDIE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      READER_THREADS: ${READER_THREADS:-2}
+    mem_limit: ${READER_MEMORY:-1500m}
 
   db:
     image: postgres:16-alpine

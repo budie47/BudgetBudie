@@ -1,0 +1,302 @@
+"use client";
+
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { useActionState, useMemo, useState } from "react";
+import { FormError, SubmitButton } from "@/components/form-bits";
+import { compareAmounts, currencySymbol, formatMoney, parseAmount, subtractAmounts, sumAmounts } from "@/lib/money";
+import { saveReceipt } from "../actions";
+
+type Option = { id: string; name: string };
+type Item = { key: number; name: string; raw: string; qty: number | null; amount: string; categoryId: string; uncertain: boolean };
+
+export type ReviewDraft = {
+  merchant: string;
+  date: string;
+  currency: string;
+  items: Omit<Item, "key">[];
+  tax: string;
+  taxIncluded: boolean;
+  serviceCharge: string;
+  discount: string;
+  rounding: string;
+  total: string;
+};
+
+function amountOrZero(value: string) {
+  const p = parseAmount(value || "0", { allowNegative: true, allowZero: true });
+  return p.ok ? p.value : null;
+}
+
+export function ReviewForm({
+  receiptId,
+  draft,
+  categories,
+  accounts,
+  members,
+  defaultAccountId,
+  userId,
+}: {
+  receiptId: string;
+  draft: ReviewDraft;
+  categories: Option[];
+  accounts: (Option & { shared: boolean; currency: string })[];
+  members: Option[];
+  defaultAccountId: string;
+  userId: string;
+}) {
+  const [state, action] = useActionState(saveReceipt, undefined);
+  const [merchant, setMerchant] = useState(draft.merchant);
+  const [date, setDate] = useState(draft.date);
+  const [items, setItems] = useState<Item[]>(draft.items.map((it, key) => ({ ...it, key })));
+  const [tax, setTax] = useState(draft.tax);
+  const [service, setService] = useState(draft.serviceCharge);
+  const [discount, setDiscount] = useState(draft.discount);
+  const [rounding, setRounding] = useState(draft.rounding);
+  const [total, setTotal] = useState(draft.total);
+  const [accountId, setAccountId] = useState(defaultAccountId);
+  const [paidBy, setPaidBy] = useState(userId);
+  const [share, setShare] = useState(false);
+  const [nextKey, setNextKey] = useState(draft.items.length);
+  const account = accounts.find((a) => a.id === accountId);
+  const cur = account?.currency ?? draft.currency;
+
+  const check = useMemo(() => {
+    const amounts = items.map((i) => amountOrZero(i.amount));
+    const parts = [tax, service, discount, rounding, total].map(amountOrZero);
+    if (amounts.some((a) => a === null) || parts.some((p) => p === null)) return null;
+    const itemsTotal = sumAmounts(amounts as string[]);
+    const [t, s, d, r, tot] = parts as string[];
+    const computed = sumAmounts([itemsTotal, draft.taxIncluded ? "0" : t, s, `-${d.replace("-", "")}`, r]);
+    return { itemsTotal, computed, total: tot, difference: subtractAmounts(tot, computed) };
+  }, [items, tax, service, discount, rounding, total, draft.taxIncluded]);
+
+  const groups = useMemo(() => {
+    const byCat = new Map<string, string[]>();
+    for (const i of items) byCat.set(i.categoryId, [...(byCat.get(i.categoryId) ?? []), amountOrZero(i.amount) ?? "0"]);
+    return [...byCat.entries()].map(([id, a]) => ({
+      name: categories.find((c) => c.id === id)?.name ?? "No category",
+      subtotal: sumAmounts(a),
+    }));
+  }, [items, categories]);
+
+  function update(key: number, patch: Partial<Item>) {
+    setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch, uncertain: false } : i)));
+  }
+
+  const payload = JSON.stringify({
+    merchant,
+    date,
+    accountId,
+    paidBy,
+    share,
+    total,
+    items: items.map((i) => ({ name: i.name, raw: i.raw, qty: i.qty, amount: i.amount, categoryId: i.categoryId || null })),
+  });
+
+  const field = "input py-2";
+  return (
+    <form action={action} className="flex flex-col gap-5">
+      <input type="hidden" name="receiptId" value={receiptId} />
+      <input type="hidden" name="payload" value={payload} />
+      <FormError state={state} />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="merchant" className="field-label">
+            Shop
+          </label>
+          <input id="merchant" className={field} value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={120} />
+        </div>
+        <div>
+          <label htmlFor="date" className="field-label">
+            Date
+          </label>
+          <input id="date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} required />
+        </div>
+      </div>
+
+      <section aria-labelledby="items-heading" className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between">
+          <h2 id="items-heading" className="text-lg font-bold">
+            Items <span className="font-sans text-sm font-normal text-muted">({items.length})</span>
+          </h2>
+          {items.some((i) => i.uncertain) ? (
+            <span className="text-sm text-warn">Check the highlighted lines</span>
+          ) : null}
+        </div>
+        {items.map((item, n) => (
+          <div
+            key={item.key}
+            className={`card grid grid-cols-[1fr_auto] gap-2 p-3 ${item.uncertain ? "border-warn bg-warn-soft" : ""}`}
+          >
+            <label className="sr-only" htmlFor={`name-${item.key}`}>
+              Item {n + 1} name
+            </label>
+            <input
+              id={`name-${item.key}`}
+              className={`${field} min-w-0`}
+              value={item.name}
+              onChange={(e) => update(item.key, { name: e.target.value })}
+            />
+            <div className="flex items-center gap-1">
+              <label className="sr-only" htmlFor={`amount-${item.key}`}>
+                Item {n + 1} amount
+              </label>
+              <input
+                id={`amount-${item.key}`}
+                className={`${field} tabular w-24 text-right`}
+                inputMode="decimal"
+                value={item.amount}
+                onChange={(e) => update(item.key, { amount: e.target.value })}
+              />
+              <button
+                type="button"
+                className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-bad"
+                aria-label={`Remove ${item.name}`}
+                onClick={() => setItems((l) => l.filter((i) => i.key !== item.key))}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="col-span-2 flex flex-wrap items-center gap-2">
+              <label className="sr-only" htmlFor={`cat-${item.key}`}>
+                Item {n + 1} category
+              </label>
+              <select
+                id={`cat-${item.key}`}
+                className="input w-auto py-1.5 text-sm"
+                value={item.categoryId}
+                onChange={(e) => update(item.key, { categoryId: e.target.value })}
+              >
+                <option value="">No category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              {item.qty ? <span className="text-sm text-muted">× {item.qty}</span> : null}
+              {item.raw && item.raw.toLowerCase() !== item.name.toLowerCase() ? (
+                <span className="truncate font-mono text-xs text-muted" title="As printed on the receipt">
+                  {item.raw}
+                </span>
+              ) : null}
+              {item.uncertain ? <span className="text-xs font-bold text-warn">Check this line</span> : null}
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn-ghost self-start"
+          onClick={() => {
+            setItems((l) => [...l, { key: nextKey, name: "", raw: "", qty: null, amount: "", categoryId: "", uncertain: false }]);
+            setNextKey((k) => k + 1);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" /> Add item
+        </button>
+      </section>
+
+      <section aria-labelledby="totals-heading" className="card flex flex-col gap-3 p-4">
+        <h2 id="totals-heading" className="text-lg font-bold">
+          Totals
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              ["tax", draft.taxIncluded ? "Tax (included)" : "Tax / SST", tax, setTax],
+              ["service", "Service charge", service, setService],
+              ["discount", "Discount", discount, setDiscount],
+              ["rounding", "Rounding", rounding, setRounding],
+            ] as const
+          ).map(([id, label, value, set]) => (
+            <div key={id}>
+              <label htmlFor={id} className="field-label">
+                {label}
+              </label>
+              <input id={id} className={`${field} tabular`} inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} placeholder="0.00" />
+            </div>
+          ))}
+        </div>
+        <div>
+          <label htmlFor="total" className="field-label">
+            Total paid ({currencySymbol(cur)})
+          </label>
+          <input
+            id="total"
+            className="input tabular max-w-48 font-display text-xl font-bold"
+            inputMode="decimal"
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+            required
+          />
+        </div>
+        {check ? (
+          check.difference === "0.00" ? (
+            <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent">
+              <CheckCircle2 size={18} aria-hidden="true" /> Items {formatMoney(check.itemsTotal, cur)} plus tax and charges
+              match the total.
+            </p>
+          ) : (
+            <p className="flex items-start gap-2 rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm font-medium text-warn">
+              <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                The items and charges add up to {formatMoney(check.computed, cur)}, which is{" "}
+                {formatMoney(check.difference.replace("-", ""), cur)} {compareAmounts(check.difference, "0") > 0 ? "less" : "more"} than
+                the total. An item may be missing or misread. You can still save: the total is what&apos;s recorded.
+              </span>
+            </p>
+          )
+        ) : (
+          <p className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">One of the amounts isn&apos;t a valid number.</p>
+        )}
+        {groups.length > 1 ? (
+          <p className="text-sm text-muted">
+            This will be saved as {groups.length} entries, one per category:{" "}
+            {groups.map((g) => `${g.name} ${formatMoney(g.subtotal, cur)}`).join(", ")}, with tax and charges shared between them.
+          </p>
+        ) : null}
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="accountId" className="field-label">
+            Paid from
+          </label>
+          <select id="accountId" className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {members.length > 1 ? (
+          <div>
+            <label htmlFor="paidBy" className="field-label">
+              Paid by
+            </label>
+            <select id="paidBy" className="input" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </div>
+      {members.length > 1 && account && !account.shared ? (
+        <label className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
+          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+          <span className="text-sm">
+            <span className="block font-semibold">Share these entries and the receipt with the household</span>
+            <span className="text-muted">{account.name} is private. Leave unticked to keep them to yourself.</span>
+          </span>
+        </label>
+      ) : null}
+
+      <SubmitButton pendingText="Saving…">Save expense</SubmitButton>
+    </form>
+  );
+}

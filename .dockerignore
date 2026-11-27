@@ -11,3 +11,5 @@ docs
 *.md
 Dockerfile
 docker-compose*.yml
+reader
+.scratch
