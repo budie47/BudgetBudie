@@ -1,0 +1,11 @@
+# Build the image from this source folder instead of pulling it:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    image: budgetbudie:local
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+  backup:
+    image: budgetbudie:local

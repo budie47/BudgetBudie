@@ -1,0 +1,93 @@
+"use server";
+
+import { and, eq, ne } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { createHash } from "node:crypto";
+import { db } from "@/db";
+import { categories, households, sessions, users } from "@/db/schema";
+import type { FormState } from "@/components/form-bits";
+import { SESSION_COOKIE, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
+import { CATEGORY_COLORS } from "@/lib/defaults";
+import { isUuid } from "@/lib/queries";
+
+export async function updateHousehold(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user, household } = await requireUser();
+  if (user.role !== "owner") return { error: "Only the household owner can change this." };
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name || name.length > 80) return { error: "Enter a household name under 80 characters." };
+  await db.update(households).set({ name }).where(eq(households.id, household.id));
+  revalidatePath("/", "layout");
+  return { ok: "Household name saved." };
+}
+
+export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireUser();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name || name.length > 80) return { error: "Enter your name, under 80 characters." };
+  await db.update(users).set({ name }).where(eq(users.id, user.id));
+  revalidatePath("/", "layout");
+  return { ok: "Name saved." };
+}
+
+export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireUser();
+  const current = String(formData.get("current") ?? "");
+  const next = String(formData.get("next") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (!(await verifyPassword(user.passwordHash, current))) {
+    return { error: "Your current password isn't right.", fieldErrors: { current: "Doesn't match." } };
+  }
+  if (next.length < 10) return { error: "Use at least 10 characters.", fieldErrors: { next: "At least 10 characters." } };
+  if (next !== confirm) return { error: "The new passwords don't match.", fieldErrors: { confirm: "Doesn't match." } };
+  await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, user.id));
+  // Sign out other devices; keep this one signed in.
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  const thisSession = createHash("sha256").update(token).digest("hex");
+  await db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, thisSession)));
+  return { ok: "Password changed. Other devices have been signed out." };
+}
+
+function parseColor(value: FormDataEntryValue | null) {
+  const color = String(value ?? "");
+  return CATEGORY_COLORS.includes(color) || /^#[0-9a-fA-F]{6}$/.test(color) ? color : CATEGORY_COLORS[0];
+}
+
+export async function createCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { household } = await requireUser();
+  const name = String(formData.get("name") ?? "").trim();
+  const kind = formData.get("kind") === "income" ? "income" : "expense";
+  if (!name || name.length > 40) return { error: "Enter a category name under 40 characters.", values: { name } };
+  await db.insert(categories).values({
+    householdId: household.id,
+    name,
+    kind,
+    color: parseColor(formData.get("color")),
+    sortOrder: 1000,
+  });
+  revalidatePath("/", "layout");
+  return { ok: `Added "${name}".` };
+}
+
+export async function updateCategory(formData: FormData) {
+  const { household } = await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!isUuid(id) || !name || name.length > 40) return;
+  await db
+    .update(categories)
+    .set({ name, color: parseColor(formData.get("color")) })
+    .where(and(eq(categories.id, id), eq(categories.householdId, household.id)));
+  revalidatePath("/", "layout");
+}
+
+export async function setCategoryArchived(formData: FormData) {
+  const { household } = await requireUser();
+  const id = String(formData.get("id") ?? "");
+  if (!isUuid(id)) return;
+  await db
+    .update(categories)
+    .set({ archived: formData.get("archived") === "1" })
+    .where(and(eq(categories.id, id), eq(categories.householdId, household.id)));
+  revalidatePath("/", "layout");
+}

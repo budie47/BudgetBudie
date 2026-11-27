@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { formatAmount, formatMoney, parseAmount, sumAmounts, toFixed2 } from "./money";
+
+describe("parseAmount", () => {
+  it("accepts plain and grouped amounts", () => {
+    expect(parseAmount("83.85")).toEqual({ ok: true, value: "83.85" });
+    expect(parseAmount("1,234.5")).toEqual({ ok: true, value: "1234.50" });
+    expect(parseAmount("RM 12")).toEqual({ ok: true, value: "12.00" });
+    expect(parseAmount(".5")).toEqual({ ok: true, value: "0.50" });
+    expect(parseAmount("007.10")).toEqual({ ok: true, value: "7.10" });
+  });
+
+  it("rejects bad input", () => {
+    expect(parseAmount("").ok).toBe(false);
+    expect(parseAmount("12.345").ok).toBe(false);
+    expect(parseAmount("abc").ok).toBe(false);
+    expect(parseAmount("0").ok).toBe(false);
+    expect(parseAmount("-5").ok).toBe(false);
+  });
+
+  it("allows negative and zero when asked", () => {
+    expect(parseAmount("-1,200.00", { allowNegative: true })).toEqual({ ok: true, value: "-1200.00" });
+    expect(parseAmount("0", { allowZero: true })).toEqual({ ok: true, value: "0.00" });
+  });
+});
+
+describe("formatting", () => {
+  it("normalises database values", () => {
+    expect(toFixed2("83.8")).toBe("83.80");
+    expect(toFixed2("-0.00")).toBe("0.00");
+    expect(toFixed2(null)).toBe("0.00");
+  });
+
+  it("formats with grouping and currency", () => {
+    expect(formatAmount("1234567.5")).toBe("1,234,567.50");
+    expect(formatMoney("83.85")).toBe("RM 83.85");
+    expect(formatMoney("-1245", "MYR")).toBe("−RM 1,245.00");
+    expect(formatMoney("450", "THB")).toBe("฿ 450.00");
+  });
+
+  it("sums exactly", () => {
+    expect(sumAmounts(["0.10", "0.20"])).toBe("0.30");
+    expect(sumAmounts(["83.85", "-100.00"])).toBe("-16.15");
+    expect(sumAmounts([])).toBe("0.00");
+  });
+
+  it("keeps sen exact where floats would drift", () => {
+    expect(formatAmount("0.30")).toBe("0.30");
+    expect(formatAmount("100000000000.01")).toBe("100,000,000,000.01");
+  });
+});

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Colour tokens, light first. Dark values follow the device setting. */
+:root {
+  --bg: #f3f6f3;
+  --surface: #ffffff;
+  --surface-2: #e8eee9;
+  --ink: #13201b;
+  --muted: #56675f;
+  --line: #d3dcd6;
+  --accent: #0e7a55;
+  --accent-ink: #ffffff;
+  --accent-soft: #d5eee2;
+  --warn: #a86c12;
+  --warn-soft: #fbeed3;
+  --bad: #bf3b34;
+  --bad-soft: #f8ddda;
+  --info: #2f5fa8;
+  --info-soft: #dde7f7;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1412;
+    --surface: #151f1b;
+    --surface-2: #1c2924;
+    --ink: #e5eee9;
+    --muted: #98aaa2;
+    --line: #2a3933;
+    --accent: #3ec490;
+    --accent-ink: #052419;
+    --accent-soft: #163a2c;
+    --warn: #e4b04c;
+    --warn-soft: #3a2d12;
+    --bad: #f07b71;
+    --bad-soft: #3d1d1a;
+    --info: #8db2f0;
+    --info-soft: #1b2a42;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-figtree), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-bricolage), "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared form controls */
+@utility field-label {
+  @apply mb-1.5 block text-xs font-semibold tracking-wider text-muted uppercase;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25;
+}
+@utility btn-base {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn-base bg-accent text-accent-ink hover:brightness-110;
+}
+@utility btn-ghost {
+  @apply btn-base bg-surface-2 text-ink hover:brightness-95;
+}
+@utility btn-danger {
+  @apply btn-base bg-bad-soft text-bad hover:brightness-95;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-surface;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
