@@ -118,3 +118,14 @@ export function formatDayMonth(dateStr: string): string {
 export function formatDateRange(start: string, end: string): string {
   return start.slice(0, 4) === end.slice(0, 4) ? `${formatDayMonth(start)} – ${formatDate(end)}` : `${formatDate(start)} – ${formatDate(end)}`;
 }
+
+/**
+ * The next date a repeating bill falls on. Monthly and yearly bills keep
+ * `anchorDay` (moved back to the last day in short months, then forward
+ * again), so a bill on the 31st is on 28 Feb and then 31 Mar.
+ */
+export function nextOccurrence(dateStr: string, frequency: "weekly" | "monthly" | "yearly", every: number, anchorDay: number): string {
+  if (frequency === "weekly") return addDays(dateStr, 7 * every);
+  const months = frequency === "yearly" ? 12 * every : every;
+  return dueDateIn(shiftMonth(dateStr.slice(0, 7), months), anchorDay);
+}

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { BarChart3, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
@@ -31,11 +31,16 @@ export default async function AccountsPage() {
       <PageHeader
         title="Accounts"
         action={
-          canWrite(user) ? (
-            <Link href="/accounts/new" className="btn-primary">
-              <Plus size={16} aria-hidden="true" /> Add
+          <div className="flex gap-2">
+            <Link href="/reports" className="btn-ghost">
+              <BarChart3 size={16} aria-hidden="true" /> Reports
             </Link>
-          ) : null
+            {canWrite(user) ? (
+              <Link href="/accounts/new" className="btn-primary">
+                <Plus size={16} aria-hidden="true" /> Add
+              </Link>
+            ) : null}
+          </div>
         }
       />
       <div className="card mb-6 flex flex-col gap-3 p-5">

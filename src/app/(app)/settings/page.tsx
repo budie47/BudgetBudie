@@ -39,6 +39,13 @@ export default async function SettingsPage() {
             <ChevronRight className="text-muted" aria-hidden="true" />
           </Link>
         ) : null}
+        <Link href="/settings/import" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
+          <span>
+            <span className="block text-lg font-bold">Import and export</span>
+            <span className="block text-sm text-muted">Download a CSV of your entries, or import a bank statement</span>
+          </span>
+          <ChevronRight className="text-muted" aria-hidden="true" />
+        </Link>
         <Link href="/settings/categories" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
           <span>
             <span className="block text-lg font-bold">Categories</span>

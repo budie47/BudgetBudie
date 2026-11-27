@@ -212,6 +212,51 @@ export const exchangeRates = pgTable(
   (t) => [primaryKey({ columns: [t.currency, t.date] })],
 );
 
+export const recurringFrequency = pgEnum("recurring_frequency", ["weekly", "monthly", "yearly"]);
+
+// A bill, subscription, salary or regular transfer that repeats. When
+// `autoAdd` is on, the entry is added by itself on the due day; otherwise Home
+// shows it as due and you mark it paid.
+export const recurring = pgTable(
+  "recurring",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    type: transactionType("type").notNull(),
+    amount: money("amount").notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    toAccountId: uuid("to_account_id").references(() => accounts.id),
+    categoryId: uuid("category_id").references(() => categories.id),
+    merchant: text("merchant"),
+    frequency: recurringFrequency("frequency").notNull().default("monthly"),
+    // Repeats every N weeks, months or years.
+    every: smallint("every").notNull().default(1),
+    // Monthly and yearly bills keep this day of the month, moved back in short months.
+    anchorDay: smallint("anchor_day").notNull(),
+    nextDate: date("next_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }),
+    autoAdd: boolean("auto_add").notNull().default(false),
+    visibility: visibility("visibility").notNull().default("private"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("recurring_amount_positive", sql`${t.amount} > 0`),
+    check("recurring_every_range", sql`${t.every} between 1 and 52`),
+    index("recurring_household_idx").on(t.householdId),
+    index("recurring_due_idx").on(t.active, t.nextDate),
+  ],
+);
+
 export const transactions = pgTable(
   "transactions",
   {
@@ -241,6 +286,8 @@ export const transactions = pgTable(
     // A transfer into (or out of) a savings goal's account.
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
     tripId: uuid("trip_id").references(() => trips.id, { onDelete: "set null" }),
+    // Set when the entry was added from a recurring bill.
+    recurringId: uuid("recurring_id").references(() => recurring.id, { onDelete: "set null" }),
     categoryId: uuid("category_id").references(() => categories.id),
     merchant: text("merchant"),
     note: text("note"),
@@ -354,6 +401,7 @@ export type LineItem = typeof lineItems.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type Trip = typeof trips.$inferSelect;
+export type Recurring = typeof recurring.$inferSelect;
 export type DebtKind = (typeof debtKind.enumValues)[number];
 export type Visibility = (typeof visibility.enumValues)[number];
 export type UserRole = (typeof userRole.enumValues)[number];

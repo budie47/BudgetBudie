@@ -2,9 +2,9 @@
 
 A self-hosted family budgeting app. Track spending and income from any device. It runs in Docker on your own server, so your financial data stays at home.
 
-> **Status:** early development (phase 4 of 5). Expect changes before 1.0.
+> **Status:** 1.0. See the [changelog](CHANGELOG.md).
 
-## What it does today
+## Features
 
 - Setup wizard that creates your household and owner account
 - Accounts: bank, cash, e-wallet, credit card, savings, loans and other assets, each in its own currency, with net worth
@@ -23,10 +23,13 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Debts: car loan, housing loan, PTPTN, personal loans and credit cards, with due-date reminders and an estimated payoff date
 - Spending abroad: enter the amount in THB, SGD or any of 27 currencies and see it in RM, using Bank Negara Malaysia's daily rate or the amount on your card statement
 - Trips that group travel spending, with a trip budget, and fill in the local currency while you're away
+- Bills and repeats: subscriptions, salary and instalments added automatically, and reminders on Home for bills that change, like electricity
+- Reports: month by month income and spending, where the money went compared with last month, net worth over time, most-bought items and top shops
+- CSV export of everything you can see, and CSV import of bank statements with a preview, duplicate check and category suggestions
+- Installs to your phone's home screen and opens like an app, over Tailscale's HTTPS address
 - Nightly database backups to any folder or network share, with a restore command
 - Works on phones, tablets and desktops, in light and dark mode
 
-Coming next: reports, CSV export, recurring bills and remote access. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -130,6 +133,22 @@ Categories are suggested from what you chose before for the same item or shop, t
 
 Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is needed for a month, and kept in the database. Only the currency code and month are sent. With `FX_SOURCE=off`, or for a currency Bank Negara doesn't publish, BudgetBudie uses your last rate for that currency, or asks you to type the RM amount.
 
+## Bills, reports and your data
+
+- **Bills and repeats** live under **Plan → Bills**. Turn on "Add it automatically" for fixed amounts like Netflix, salary or a loan instalment: the entry is added on the day. Leave it off for bills that change, like TNB or water: Home shows them a week before, and **Mark paid** adds the usual amount for you to adjust. **Repeat this every month** on any entry sets one up from it.
+- **Reports** (in the sidebar, or **Accounts → Reports**) show the last 12 months, spending by category against last month and the 3-month average, net worth at each month's end, and your most-bought items and top shops from scanned receipts.
+- **Export** from **Settings → Import and export**, or the CSV button on Reports. The file opens in Excel or Google Sheets.
+- **Import** a CSV from your bank's website, a spreadsheet, or a BudgetBudie export. BudgetBudie guesses the columns (date, description, debit and credit, or one amount column), shows a preview with any problems, skips entries you already have, and suggests categories from the shop names. Nothing is saved until you confirm.
+
+## Install on your phone
+
+Open BudgetBudie at its Tailscale address (see below), then:
+
+- **iPhone:** Safari → Share → **Add to Home Screen**
+- **Android:** Chrome → menu → **Install app** (or **Add to Home screen**)
+
+It opens full screen like an app, with shortcuts to Add expense and Scan receipt on Android. Installing needs HTTPS, which is why it uses the Tailscale address rather than the home-network one. Your data is never stored on the phone: if the server can't be reached, you see a page saying so.
+
 ## Family and sharing
 
 The owner invites people from **Settings → Family**. Each invite is a link that works once and expires after 48 hours, so no email server is needed.
@@ -155,6 +174,8 @@ This prints a temporary password and signs that person out everywhere. Sign in w
 docker compose pull
 docker compose up -d
 ```
+
+`BUDGETBUDIE_VERSION` in `.env` picks the version: `latest` follows every change on `main`, `1` stays on 1.x releases, and `1.0.0` pins one release. Images are published for Intel/AMD (amd64) and ARM (arm64), so a Raspberry Pi 4 or 5 works too.
 
 Database changes are applied automatically when the app starts. Take a backup first with `docker compose exec backup backup-now`.
 
@@ -185,7 +206,9 @@ Built with Next.js, React, Tailwind CSS, Drizzle ORM and PostgreSQL.
 2. **Family** (done): invite members, roles, private-by-default sharing, monthly budgets, alerts
 3. **Receipts** (done): photo and PDF upload, read on your own server, review screen, category suggestions that learn
 4. **Savings and debt** (done): transfers, savings goals, loans and cards, multiple currencies, trips
-5. **Release:** reports, CSV export, recurring bills, Tailscale access, install to phone home screen, 1.0
+5. **Release** (done): reports, CSV export and import, recurring bills, Tailscale access, install to phone home screen, 1.0
+
+Ideas for later: budget templates, more receipt formats, notifications to your phone.
 
 ## License
 

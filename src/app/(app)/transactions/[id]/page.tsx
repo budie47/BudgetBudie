@@ -1,4 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
+import { Repeat } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -18,9 +19,16 @@ import { DeleteTransaction } from "./delete-transaction";
 
 export const metadata: Metadata = { title: "Entry" };
 
-export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TransactionPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ bill?: string }>;
+}) {
   const { user, household } = await requireUser();
   const { id } = await params;
+  const { bill } = await searchParams;
   if (!isUuid(id)) notFound();
   const t = await getTransactionFor(household.id, user.id, id);
   if (!t) notFound();
@@ -130,6 +138,11 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader eyebrow={`Added ${formatDate(t.createdAt.toISOString().slice(0, 10))}`} title="Edit entry" />
+      {bill ? (
+        <p role="status" className="mb-4 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent">
+          Marked paid with the usual amount. If this bill was different, change the amount and save.
+        </p>
+      ) : null}
       <TransactionForm
         mode="edit"
         action={updateTransaction}
@@ -161,6 +174,11 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         }}
       />
       {receiptSection}
+      <div className="mt-6">
+        <Link href={t.recurringId ? "/recurring" : `/recurring/new?from=${t.id}`} className="btn-ghost">
+          <Repeat size={16} aria-hidden="true" /> {t.recurringId ? "Added by a repeating bill" : "Repeat this every month"}
+        </Link>
+      </div>
       <DeleteTransaction id={t.id} />
     </>
   );

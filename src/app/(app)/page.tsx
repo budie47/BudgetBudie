@@ -16,6 +16,10 @@ import { daysLeftInMonth, formatDayMonth, formatMonth, monthRange, todayIn } fro
 import { divideAmount, formatMoney, percentOf, subtractAmounts, sumAmounts } from "@/lib/money";
 import { getAccountsWithBalances, getActivity, getMembers, getMonthTotals } from "@/lib/queries";
 import { getActiveTrip, getTripBreakdown } from "@/lib/trips";
+import { getBills } from "@/lib/recurring";
+import { BillRow } from "@/components/bill-row";
+import { SubmitButton } from "@/components/form-bits";
+import { markRecurringPaid, skipRecurringOnce } from "./recurring/actions";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -27,7 +31,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const { start, end } = monthRange(month);
   const cur = household.baseCurrency;
 
-  const [totals, budgetRows, accountRows, recent, members, receiptCounts, debts, trip] = await Promise.all([
+  const [totals, budgetRows, accountRows, recent, members, receiptCounts, debts, trip, bills] = await Promise.all([
     getMonthTotals(household.id, user.id, start, end),
     getBudgetStatuses(household.id, user.id, month),
     getAccountsWithBalances(household.id, user.id),
@@ -40,8 +44,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       .groupBy(receipts.status),
     getDebts(household.id, user.id, today),
     getActiveTrip(household.id, user.id, today),
+    getBills(household.id, user.id, today, cur),
   ]);
-  const reminders = dueSoon(debts);
+  // Your own bills that need marking paid. Debts with a repeating payment set
+  // up are reminded through the bill instead.
+  const billsDue = bills.filter((b) => b.active && !b.autoAdd && b.ownerId === user.id && b.dueIn <= 7);
+  const coveredDebts = new Set(bills.filter((b) => b.active && b.type === "transfer" && b.toAccountId).map((b) => b.toAccountId));
+  const reminders = dueSoon(debts).filter((d) => !coveredDebts.has(d.id));
   const tripSpent = trip ? sumAmounts((await getTripBreakdown(trip.id)).byCategory.map((c) => c.total)) : null;
   const toReview = receiptCounts.filter((c) => c.status === "ready" || c.status === "failed").reduce((a, c) => a + c.n, 0);
   const reading = receiptCounts.filter((c) => c.status === "queued" || c.status === "reading").reduce((a, c) => a + c.n, 0);
@@ -144,6 +153,42 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {billsDue.length ? (
+        <section className="card mb-5 p-2" aria-labelledby="bills-heading">
+          <div className="flex items-baseline justify-between px-2 pt-2">
+            <h2 id="bills-heading" className="font-sans text-sm font-bold">
+              Bills due
+            </h2>
+            <Link href="/recurring" className="text-sm font-semibold text-accent">
+              All bills
+            </Link>
+          </div>
+          <ul className="flex flex-col divide-y divide-line">
+            {billsDue.map((b) => (
+              <li key={b.id} className="flex flex-col gap-1 py-1">
+                <BillRow b={b} />
+                {writer ? (
+                  <div className="flex flex-wrap gap-2 px-2 pb-2">
+                    <form action={markRecurringPaid}>
+                      <input type="hidden" name="id" value={b.id} />
+                      <input type="hidden" name="back" value="/" />
+                      <SubmitButton className="btn-primary py-1.5 text-sm" pendingText="Adding…">
+                        Mark paid
+                      </SubmitButton>
+                    </form>
+                    <form action={skipRecurringOnce}>
+                      <input type="hidden" name="id" value={b.id} />
+                      <input type="hidden" name="back" value="/" />
+                      <SubmitButton className="btn-ghost py-1.5 text-sm">Skip</SubmitButton>
+                    </form>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {alerts.length ? (

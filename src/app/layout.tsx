@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { ServiceWorker } from "@/components/service-worker";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served by the app itself, so pages
@@ -16,6 +17,8 @@ export const metadata: Metadata = {
   title: { default: "BudgetBudie", template: "%s · BudgetBudie" },
   description: "Self-hosted family budgeting",
   applicationName: "BudgetBudie",
+  appleWebApp: { capable: true, title: "BudgetBudie", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -31,7 +34,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${figtree.variable} ${bricolage.variable}`}>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

@@ -1,4 +1,4 @@
-import "server-only";
+// No "server-only" import: the recurring bills job loads this outside React.
 import { and, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { exchangeRates, transactions } from "@/db/schema";

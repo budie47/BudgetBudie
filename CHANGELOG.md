@@ -1,0 +1,41 @@
+# Changelog
+
+## 1.0.0 (27 November 2026)
+
+The first release. BudgetBudie is a self-hosted family budgeting app that runs in Docker on your own server.
+
+**Everyday money**
+- Accounts: bank, cash, e-wallet, credit card, savings, loans and other assets, each in its own currency
+- Expenses, income and transfers, with categories, shop names, notes and who paid
+- Activity with month view, search and filters by type, account, category, person and trip
+- Amounts stored as exact decimals (RM 83.85 is 83.85)
+
+**Family**
+- Invite members with a one-time link; owner, adult member and viewer roles
+- Everything private by default; share accounts, budgets, goals, trips, bills or single entries with the household
+
+**Planning**
+- Monthly budgets per category from the 1st, with roll-over and alerts at 80% and 100%
+- Savings goals with progress and the monthly amount needed
+- Loans and credit cards with due-date reminders and estimated payoff dates
+- Bills and repeats, added automatically or marked paid from Home
+- Trips that group travel spending in the local currency
+
+**Receipts**
+- Photo and PDF receipts read on your own server (RapidOCR), in English and Bahasa Melayu
+- Review screen with a totals check for SST, service charge, discounts and 5-sen rounding
+- Category suggestions that learn from your choices; one receipt can split by category
+
+**Currencies**
+- 27 currencies with Bank Negara Malaysia's daily rate, or the amount from your card statement
+- Budgets, totals and net worth in your base currency
+
+**Reports and data**
+- Month by month income and spending, categories against last month, net worth over time, most-bought items, top shops
+- CSV export, and CSV import of bank statements with preview, duplicate check and category suggestions
+- Nightly backups with a restore command
+
+**Self-hosting**
+- Docker Compose with images for amd64 and arm64
+- Remote access over Tailscale with HTTPS, and install to your phone's home screen
+- No telemetry; the only outside request is for exchange rates, which can be turned off

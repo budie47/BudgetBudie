@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueDateIn, dueDates, formatDateRange } from "./dates";
+import { dueDateIn, dueDates, formatDateRange, nextOccurrence } from "./dates";
 import { goalProjection, payoffMonths } from "./plan-math";
 
 describe("payoffMonths", () => {
@@ -52,5 +52,17 @@ describe("due dates", () => {
   });
   it("formats date ranges", () => {
     expect(formatDateRange("2026-12-20", "2026-12-24")).toBe("20 Dec – 24 Dec 2026");
+  });
+});
+
+describe("nextOccurrence", () => {
+  it("keeps the day of the month, even after a short month", () => {
+    expect(nextOccurrence("2027-01-31", "monthly", 1, 31)).toBe("2027-02-28");
+    expect(nextOccurrence("2027-02-28", "monthly", 1, 31)).toBe("2027-03-31");
+    expect(nextOccurrence("2026-11-07", "monthly", 3, 7)).toBe("2027-02-07");
+  });
+  it("handles weeks and years", () => {
+    expect(nextOccurrence("2026-12-29", "weekly", 2, 29)).toBe("2027-01-12");
+    expect(nextOccurrence("2028-02-29", "yearly", 1, 29)).toBe("2029-02-28");
   });
 });

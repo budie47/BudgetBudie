@@ -4,5 +4,7 @@ export async function register() {
     await runMigrations();
     const { startReceiptWorker } = await import("./lib/receipt-worker");
     startReceiptWorker();
+    const { startRecurringWorker } = await import("./lib/recurring");
+    startRecurringWorker();
   }
 }
