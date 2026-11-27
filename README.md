@@ -65,13 +65,29 @@ All settings live in `.env` next to `docker-compose.yml`.
 | `POSTGRES_PASSWORD` | (required) | Password for the built-in database |
 | `TZ` | `Asia/Kuala_Lumpur` | Time zone for "today", months and the backup time |
 | `APP_PORT` | `3000` | Port the app listens on |
-| `APP_URL` | (empty) | Set to your HTTPS address once you have one |
+| `APP_URL` | (empty) | Fixed address for invite links. Leave empty to use the address you're browsing on |
 | `DATA_PATH` | `./data` | Database and receipt files |
 | `BACKUP_PATH` | `./backups` | Where backups are written. Use a different disk or a network share |
 | `BACKUP_TIME` | `03:00` | Daily backup time, 24-hour clock |
 | `BACKUP_KEEP_DAYS` | `14` | Backups older than this are deleted |
 | `FX_SOURCE` | `bnm` | `bnm` fetches daily exchange rates from Bank Negara Malaysia; `off` never fetches |
 | `BUDGETBUDIE_VERSION` | `latest` | Image version to run |
+
+## Remote access with Tailscale
+
+[Tailscale](https://tailscale.com) lets your phones reach BudgetBudie from anywhere, with no ports opened on your router. Install Tailscale on the server (or in its Proxmox LXC) and run:
+
+```bash
+tailscale up
+tailscale serve --bg http://127.0.0.1:3000
+```
+
+BudgetBudie is then at `https://<machine-name>.<your-tailnet>.ts.net`, with a real HTTPS certificate, for devices on your tailnet only. In the Tailscale admin console, turn on **MagicDNS** and **HTTPS Certificates** under DNS first. The first visit can take up to a minute while the certificate is issued.
+
+- Install Tailscale on each phone and laptop. Add family members to your tailnet, or share just this machine with them from the admin console.
+- Don't use `tailscale funnel`: it would put BudgetBudie on the public internet.
+- Leave `APP_URL` empty unless every device uses the same address. BudgetBudie works out its address from each request, so the home-network address and the Tailscale address both work, and invite links use whichever one you're on.
+- To turn it off: `tailscale serve --https=443 off`
 
 ## Backups
 
