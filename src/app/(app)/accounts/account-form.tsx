@@ -10,7 +10,7 @@ export function AccountForm({
   currencyLabel,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
-  initial: { id?: string; name: string; type: string; openingBalance: string };
+  initial: { id?: string; name: string; type: string; openingBalance: string; shared: boolean };
   currencyLabel: string;
 }) {
   const [state, formAction] = useActionState(action, undefined);
@@ -68,6 +68,21 @@ export function AccountForm({
         </p>
         <FieldError state={state} name="openingBalance" />
       </div>
+      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/50 px-3.5 py-3">
+        <input
+          type="checkbox"
+          name="share"
+          defaultChecked={state?.values ? state.values.share === "on" : initial.shared}
+          className="mt-0.5 size-4 accent-[var(--accent)]"
+        />
+        <span className="text-sm">
+          <span className="block font-semibold">Share with household</span>
+          <span className="text-muted">
+            Family members can see this account, its balance and every entry in it, and add entries to it. Leave
+            unticked to keep it to yourself.
+          </span>
+        </span>
+      </label>
       <SubmitButton pendingText="Saving…">{initial.id ? "Save changes" : "Add account"}</SubmitButton>
     </form>
   );

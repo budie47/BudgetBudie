@@ -1,13 +1,14 @@
 import { desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { TransactionForm } from "@/components/transaction-form";
-import { requireUser } from "@/lib/auth";
+import { canWrite, requireUser } from "@/lib/auth";
 import { isValidDate, todayIn } from "@/lib/dates";
-import { getAccountsWithBalances, getCategories } from "@/lib/queries";
+import { getAccountsWithBalances, getCategories, getMembers } from "@/lib/queries";
 import { createTransaction } from "../transactions/actions";
 
 export const metadata: Metadata = { title: "Add" };
@@ -17,15 +18,17 @@ export default async function AddPage({
 }: {
   searchParams: Promise<{ type?: string; account?: string; date?: string; saved?: string }>;
 }) {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
+  if (!canWrite(user)) redirect("/");
   const params = await searchParams;
-  const [accountRows, categoryRows, last] = await Promise.all([
-    getAccountsWithBalances(household.id),
+  const [accountRows, categoryRows, members, last] = await Promise.all([
+    getAccountsWithBalances(household.id, user.id),
     getCategories(household.id),
+    getMembers(household.id),
     db
       .select({ accountId: transactions.accountId })
       .from(transactions)
-      .where(eq(transactions.householdId, household.id))
+      .where(eq(transactions.createdBy, user.id))
       .orderBy(desc(transactions.createdAt))
       .limit(1),
   ]);
@@ -62,8 +65,14 @@ export default async function AddPage({
         key={params.saved ? Date.now() : "new"}
         mode="create"
         action={createTransaction}
-        accounts={accountRows.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
+        accounts={accountRows.map((a) => ({
+          id: a.id,
+          name: a.name,
+          currency: a.currency,
+          shared: a.visibility === "household",
+        }))}
         categories={categoryRows.map((c) => ({ id: c.id, name: c.name, kind: c.kind, color: c.color }))}
+        members={members.filter((m) => m.role !== "viewer" || m.id === user.id).map((m) => ({ id: m.id, name: m.name }))}
         initial={{
           type: params.type === "income" ? "income" : "expense",
           amount: "",
@@ -72,6 +81,8 @@ export default async function AddPage({
           categoryId: "",
           merchant: "",
           note: "",
+          paidBy: user.id,
+          shared: false,
         }}
       />
     </>

@@ -51,15 +51,43 @@ export function formatMoney(value: string | number | null | undefined, currency 
 /** Adds decimal strings exactly, using whole sen as BigInt internally. */
 export function sumAmounts(values: string[]): string {
   let total = BigInt(0);
-  for (const v of values) {
-    const fixed = toFixed2(v);
-    const negative = fixed.startsWith("-");
-    const sen = BigInt(fixed.replace("-", "").replace(".", ""));
-    total += negative ? -sen : sen;
-  }
-  const negative = total < BigInt(0);
-  const digits = (negative ? -total : total).toString().padStart(3, "0");
+  for (const v of values) total += toSen(v);
+  return fromSen(total);
+}
+
+function toSen(value: string): bigint {
+  const fixed = toFixed2(value);
+  const sen = BigInt(fixed.replace("-", "").replace(".", ""));
+  return fixed.startsWith("-") ? -sen : sen;
+}
+
+function fromSen(sen: bigint): string {
+  const negative = sen < BigInt(0);
+  const digits = (negative ? -sen : sen).toString().padStart(3, "0");
   return `${negative ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
+export function subtractAmounts(a: string, b: string): string {
+  return fromSen(toSen(a) - toSen(b));
+}
+
+/** -1, 0 or 1, like a sort comparator. */
+export function compareAmounts(a: string, b: string): number {
+  const d = toSen(a) - toSen(b);
+  return d === BigInt(0) ? 0 : d < BigInt(0) ? -1 : 1;
+}
+
+/** Splits an amount into equal parts, rounding down to the sen. */
+export function divideAmount(value: string, parts: number): string {
+  if (parts <= 0) return toFixed2(value);
+  return fromSen(toSen(value) / BigInt(parts));
+}
+
+/** Percentage of `part` in `whole`, for progress bars only. */
+export function percentOf(part: string, whole: string): number {
+  const w = toSen(whole);
+  if (w <= BigInt(0)) return toSen(part) > BigInt(0) ? 100 : 0;
+  return Number((toSen(part) * BigInt(1000)) / w) / 10;
 }
 
 export type ParsedAmount = { ok: true; value: string } | { ok: false; error: string };

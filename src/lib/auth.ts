@@ -90,7 +90,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const row = rows[0];
   if (!row) return null;
   const now = Date.now();
-  if (row.session.expiresAt.getTime() <= now || row.session.createdAt.getTime() + MAX_DAYS * DAY_MS <= now) {
+  if (
+    row.user.disabled ||
+    row.session.expiresAt.getTime() <= now ||
+    row.session.createdAt.getTime() + MAX_DAYS * DAY_MS <= now
+  ) {
     await db.delete(sessions).where(eq(sessions.id, id));
     return null;
   }
@@ -108,6 +112,24 @@ export async function requireUser(): Promise<CurrentUser> {
   if (current) return current;
   const anyHousehold = await db.select({ id: households.id }).from(households).limit(1);
   redirect(anyHousehold.length ? "/login" : "/setup");
+}
+
+/** Viewers can look but not change anything. */
+export function canWrite(user: User): boolean {
+  return user.role !== "viewer";
+}
+
+/** For actions that change data. Viewers get an error instead. */
+export async function requireWriter(): Promise<CurrentUser> {
+  const current = await requireUser();
+  if (!canWrite(current.user)) throw new Error("Viewers can't make changes.");
+  return current;
+}
+
+export async function requireOwner(): Promise<CurrentUser> {
+  const current = await requireUser();
+  if (current.user.role !== "owner") redirect("/settings");
+  return current;
 }
 
 export async function isSetupComplete(): Promise<boolean> {

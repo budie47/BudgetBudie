@@ -1,14 +1,15 @@
 "use client";
 
-import { Home, List, Plus, Settings, Wallet } from "lucide-react";
+import { Home, List, PiggyBank, Plus, Settings, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Avatar } from "./avatar";
 import { Logo, Wordmark } from "./logo";
 
-const ITEMS = [
+const MAIN = [
   { href: "/", label: "Home", icon: Home },
   { href: "/activity", label: "Activity", icon: List },
-  { href: "/add", label: "Add", icon: Plus, primary: true },
+  { href: "/budgets", label: "Budgets", icon: PiggyBank },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -17,7 +18,9 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SideNav({ householdName, userName }: { householdName: string; userName: string }) {
+type NavProps = { householdName: string; userName: string; userId: string; canAdd: boolean };
+
+export function SideNav({ householdName, userName, userId, canAdd }: NavProps) {
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 md:flex">
@@ -25,11 +28,13 @@ export function SideNav({ householdName, userName }: { householdName: string; us
         <Logo size={34} />
         <Wordmark />
       </Link>
-      <Link href="/add" className="btn-primary">
-        <Plus size={18} aria-hidden="true" /> Add transaction
-      </Link>
+      {canAdd ? (
+        <Link href="/add" className="btn-primary">
+          <Plus size={18} aria-hidden="true" /> Add transaction
+        </Link>
+      ) : null}
       <nav className="flex flex-col gap-1" aria-label="Main">
-        {ITEMS.filter((i) => !("primary" in i)).map(({ href, label, icon: Icon }) => {
+        {MAIN.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <Link
@@ -46,23 +51,47 @@ export function SideNav({ householdName, userName }: { householdName: string; us
           );
         })}
       </nav>
-      <div className="mt-auto px-2 text-sm">
-        <div className="font-semibold">{userName}</div>
-        <div className="text-muted">{householdName}</div>
-      </div>
+      <Link href="/settings" className="mt-auto flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm hover:bg-surface-2">
+        <Avatar name={userName} id={userId} size={32} />
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">{userName}</span>
+          <span className="block truncate text-muted">{householdName}</span>
+        </span>
+      </Link>
     </aside>
   );
 }
 
-export function BottomNav() {
+/** Small header on phones, with a shortcut to Settings. */
+export function MobileTopBar({ userName, userId }: { userName: string; userId: string }) {
+  return (
+    <div
+      className="flex items-center justify-between px-4 pt-3 md:hidden"
+      style={{ paddingTop: "max(12px, env(safe-area-inset-top))" }}
+    >
+      <Link href="/" className="flex items-center gap-2" aria-label="BudgetBudie home">
+        <Logo size={28} />
+        <Wordmark />
+      </Link>
+      <Link href="/settings" aria-label="Settings">
+        <Avatar name={userName} id={userId} size={32} />
+      </Link>
+    </div>
+  );
+}
+
+export function BottomNav({ canAdd }: { canAdd: boolean }) {
   const pathname = usePathname();
+  const items = canAdd
+    ? [MAIN[0], MAIN[1], { href: "/add", label: "Add", icon: Plus, primary: true }, MAIN[2], MAIN[3]]
+    : [MAIN[0], MAIN[1], MAIN[2], MAIN[3], MAIN[4]];
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 pt-1.5 backdrop-blur md:hidden"
       style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom))" }}
     >
-      {ITEMS.map(({ href, label, icon: Icon, ...rest }) => {
+      {items.map(({ href, label, icon: Icon, ...rest }) => {
         const active = isActive(pathname, href);
         if ("primary" in rest) {
           return (

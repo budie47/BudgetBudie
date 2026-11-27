@@ -30,14 +30,18 @@ function parseAccountForm(formData: FormData) {
       name,
       type: type as (typeof ACCOUNT_TYPES)[number]["value"],
       openingBalance: opening.ok ? opening.value : "0.00",
+      visibility: (formData.get("share") === "on" ? "household" : "private") as "household" | "private",
     },
   };
 }
 
 export async function createAccount(_prev: FormState, formData: FormData): Promise<FormState> {
   const { user, household } = await requireUser();
+  if (user.role === "viewer") return { error: "Viewers can't add accounts." };
   const { fieldErrors, values } = parseAccountForm(formData);
-  if (Object.keys(fieldErrors).length) return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
+  if (Object.keys(fieldErrors).length) {
+    return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
+  }
   await db.insert(accounts).values({
     ...values,
     householdId: household.id,
@@ -48,29 +52,34 @@ export async function createAccount(_prev: FormState, formData: FormData): Promi
   redirect("/accounts");
 }
 
+// Only the owner of an account can change it.
 export async function updateAccount(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) return { error: "This account no longer exists." };
   const { fieldErrors, values } = parseAccountForm(formData);
-  if (Object.keys(fieldErrors).length) return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
-  await db
+  if (Object.keys(fieldErrors).length) {
+    return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
+  }
+  const updated = await db
     .update(accounts)
     .set(values)
-    .where(and(eq(accounts.id, id), eq(accounts.householdId, household.id)));
+    .where(and(eq(accounts.id, id), eq(accounts.householdId, household.id), eq(accounts.ownerId, user.id)))
+    .returning({ id: accounts.id });
+  if (!updated.length) return { error: "Only the owner of this account can change it." };
   revalidatePath("/", "layout");
   redirect("/accounts");
 }
 
 export async function setAccountArchived(formData: FormData) {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
   const id = String(formData.get("id") ?? "");
   const archived = formData.get("archived") === "1";
   if (isUuid(id)) {
     await db
       .update(accounts)
       .set({ archived })
-      .where(and(eq(accounts.id, id), eq(accounts.householdId, household.id)));
+      .where(and(eq(accounts.id, id), eq(accounts.householdId, household.id), eq(accounts.ownerId, user.id)));
   }
   revalidatePath("/", "layout");
   redirect("/accounts");

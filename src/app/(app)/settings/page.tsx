@@ -29,6 +29,15 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <div className="flex flex-col gap-5">
+        {user.role === "owner" ? (
+          <Link href="/settings/family" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
+            <span>
+              <span className="block text-lg font-bold">Family</span>
+              <span className="block text-sm text-muted">Invite your family, change roles, reset passwords</span>
+            </span>
+            <ChevronRight className="text-muted" aria-hidden="true" />
+          </Link>
+        ) : null}
         <Link href="/settings/categories" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
           <span>
             <span className="block text-lg font-bold">Categories</span>

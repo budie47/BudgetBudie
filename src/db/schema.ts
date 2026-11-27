@@ -22,6 +22,8 @@ export const userRole = pgEnum("user_role", ["owner", "member", "viewer"]);
 export const accountType = pgEnum("account_type", ["bank", "cash", "ewallet", "credit_card", "savings"]);
 export const categoryKind = pgEnum("category_kind", ["expense", "income"]);
 export const transactionType = pgEnum("transaction_type", ["expense", "income"]);
+// "private" means only the owner sees it; "household" means every member does.
+export const visibility = pgEnum("visibility", ["private", "household"]);
 
 export const households = pgTable("households", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -41,9 +43,33 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: userRole("role").notNull().default("member"),
+  // Removed members keep their history but can no longer sign in.
+  disabled: boolean("disabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
 });
+
+export const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    // SHA-256 of the invite token; the link itself is shown once and never stored.
+    tokenHash: text("token_hash").notNull().unique(),
+    role: userRole("role").notNull(),
+    name: text("name"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    usedBy: uuid("used_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("invites_household_idx").on(t.householdId)],
+);
 
 export const sessions = pgTable(
   "sessions",
@@ -75,6 +101,7 @@ export const accounts = pgTable(
     currency: varchar("currency", { length: 3 }).notNull().default("MYR"),
     // Negative for money owed, e.g. a credit card balance.
     openingBalance: money("opening_balance").notNull().default("0"),
+    visibility: visibility("visibility").notNull().default("private"),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -116,6 +143,9 @@ export const transactions = pgTable(
     categoryId: uuid("category_id").references(() => categories.id),
     merchant: text("merchant"),
     note: text("note"),
+    // Entries in a shared account are always visible to the household; this
+    // shares a single entry from a private account.
+    visibility: visibility("visibility").notNull().default("private"),
     paidBy: uuid("paid_by")
       .notNull()
       .references(() => users.id),
@@ -133,10 +163,40 @@ export const transactions = pgTable(
   ],
 );
 
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+    // Monthly limit. Budget months always run from the 1st to the last day.
+    amount: money("amount").notNull(),
+    visibility: visibility("visibility").notNull().default("private"),
+    // Carry what's left (or overspent) into the next month.
+    rollover: boolean("rollover").notNull().default(false),
+    // First month the budget applies to, as "YYYY-MM-01".
+    startMonth: date("start_month", { mode: "string" }).notNull(),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("budgets_amount_positive", sql`${t.amount} > 0`), index("budgets_household_idx").on(t.householdId)],
+);
+
 export type Household = typeof households.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
+export type Budget = typeof budgets.$inferSelect;
+export type Invite = typeof invites.$inferSelect;
+export type Visibility = (typeof visibility.enumValues)[number];
+export type UserRole = (typeof userRole.enumValues)[number];
 export type AccountType = (typeof accountType.enumValues)[number];
 export type TransactionType = (typeof transactionType.enumValues)[number];

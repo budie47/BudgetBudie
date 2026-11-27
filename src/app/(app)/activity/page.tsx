@@ -6,7 +6,7 @@ import { GroupedTransactions } from "@/components/transaction-list";
 import { requireUser } from "@/lib/auth";
 import { formatMonth, isValidMonth, monthRange, shiftMonth, todayIn } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getAccountsWithBalances, getActivity, getCategories, getMonthTotals, isUuid } from "@/lib/queries";
+import { getAccountsWithBalances, getActivity, getCategories, getMembers, getMonthTotals, isUuid } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Activity" };
 
@@ -15,6 +15,7 @@ type Params = {
   type?: string;
   account?: string;
   category?: string;
+  person?: string;
   month?: string;
   limit?: string;
   saved?: string;
@@ -22,33 +23,44 @@ type Params = {
 };
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
   const params = await searchParams;
   const today = todayIn(household.timezone);
   const q = (params.q ?? "").trim().slice(0, 100);
   const type = params.type === "expense" || params.type === "income" ? params.type : undefined;
   const accountId = isUuid(params.account) ? params.account : undefined;
   const categoryId = isUuid(params.category) ? params.category : undefined;
+  const paidBy = isUuid(params.person) ? params.person : undefined;
   // "all" shows every month; otherwise default to the current month.
   const allTime = params.month === "all";
   const month = !allTime && isValidMonth(params.month) ? params.month : today.slice(0, 7);
   const range = allTime ? undefined : monthRange(month);
   const limit = Math.min(Math.max(Number(params.limit) || 50, 50), 1000);
 
-  const [{ rows, hasMore }, accountRows, categoryRows, totals] = await Promise.all([
-    getActivity(household.id, { q, type, accountId, categoryId, start: range?.start, end: range?.end }, limit),
-    getAccountsWithBalances(household.id, true),
+  const [{ rows, hasMore }, accountRows, categoryRows, members, totals] = await Promise.all([
+    getActivity(household.id, user.id, { q, type, accountId, categoryId, paidBy, start: range?.start, end: range?.end }, limit),
+    getAccountsWithBalances(household.id, user.id, true),
     getCategories(household.id, true),
-    range ? getMonthTotals(household.id, range.start, range.end) : Promise.resolve(null),
+    getMembers(household.id, true),
+    range ? getMonthTotals(household.id, user.id, range.start, range.end) : Promise.resolve(null),
   ]);
+  const family = members.length > 1;
 
   const baseQuery = (overrides: Record<string, string | undefined>) => {
     const sp = new URLSearchParams();
-    const merged = { q: q || undefined, type, account: accountId, category: categoryId, month: allTime ? "all" : month, ...overrides };
+    const merged = {
+      q: q || undefined,
+      type,
+      account: accountId,
+      category: categoryId,
+      person: paidBy,
+      month: allTime ? "all" : month,
+      ...overrides,
+    };
     for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
     return `/activity?${sp.toString()}`;
   };
-  const filtered = !!(q || type || accountId || categoryId);
+  const filtered = !!(q || type || accountId || categoryId || paidBy);
 
   return (
     <>
@@ -137,12 +149,30 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             ))}
           </select>
         </div>
+        {family ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Person">
+            <label className="sr-only" htmlFor="f-person">
+              Person
+            </label>
+            <select id="f-person" name="person" defaultValue={paidBy ?? ""} className="input max-w-56 px-2.5 text-sm">
+              <option value="">Everyone</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id === user.id ? `Me (${m.name})` : m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className="flex gap-2">
           <button type="submit" className="btn-primary">
             Apply
           </button>
           {filtered ? (
-            <Link href={baseQuery({ q: undefined, type: undefined, account: undefined, category: undefined })} className="btn-ghost">
+            <Link
+              href={baseQuery({ q: undefined, type: undefined, account: undefined, category: undefined, person: undefined })}
+              className="btn-ghost"
+            >
               Clear filters
             </Link>
           ) : null}
@@ -151,7 +181,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
       {rows.length ? (
         <>
-          <GroupedTransactions rows={rows} today={today} />
+          <GroupedTransactions rows={rows} today={today} showPayer={family} />
           {hasMore ? (
             <div className="mt-6 flex justify-center">
               <Link href={baseQuery({ limit: String(limit + 50) })} className="btn-ghost" scroll={false}>

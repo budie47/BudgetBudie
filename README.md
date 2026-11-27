@@ -2,7 +2,7 @@
 
 A self-hosted family budgeting app. Track spending and income from any device. It runs in Docker on your own server, so your financial data stays at home.
 
-> **Status:** early development (phase 1 of 5). Expect changes before 1.0.
+> **Status:** early development (phase 2 of 5). Expect changes before 1.0.
 
 ## What it does today
 
@@ -13,10 +13,14 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Home dashboard: this month's spending, income and where it went
 - Editable starter categories, tuned for Malaysia
 - Amounts stored as exact decimals: RM 83.85 is saved as 83.85, never as a floating-point number
+- Family members: invite with a one-time link, roles (owner, adult member, viewer), remove access, reset passwords
+- Private by default: accounts, budgets and entries are "Only me" until you share them with the household
+- Monthly budgets per category that reset on the 1st, with optional roll-over
+- Home shows what's left to spend, a safe daily amount, and alerts at 80% and 100% of a budget
 - Nightly database backups to any folder or network share, with a restore command
 - Works on phones, tablets and desktops, in light and dark mode
 
-Coming next: family members and shared budgets, receipt scanning on your own server, savings goals and debts, multiple currencies, reports. See the [roadmap](#roadmap).
+Coming next: receipt scanning on your own server, savings goals and debts, multiple currencies, reports. See the [roadmap](#roadmap).
 
 ## Quick start
 
@@ -81,7 +85,18 @@ docker compose exec backup restore budgetbudie-20261127-030000.dump   # or pick 
 docker compose start app
 ```
 
+## Family and sharing
+
+The owner invites people from **Settings → Family**. Each invite is a link that works once and expires after 48 hours, so no email server is needed.
+
+- Everything starts as **Only me**. Tick "Share with household" on an account, budget or single entry to share it.
+- Entries in a shared account are visible to everyone in the household.
+- A shared budget counts everyone's spending in its category and shows a total per person. The entries themselves stay private unless shared.
+- **Adult members** can add entries, accounts and budgets. **Viewers** can only see what's shared.
+
 ## Reset a forgotten password
+
+The owner can reset a family member's password from **Settings → Family**. If the owner forgets theirs, run this on the server:
 
 ```bash
 docker compose exec app reset-password you@example.com
@@ -121,8 +136,8 @@ Built with Next.js, React, Tailwind CSS, Drizzle ORM and PostgreSQL.
 
 ## Roadmap
 
-1. **Foundation** (this release): self-hosting, accounts, expenses and income, backups
-2. **Family:** invite members, roles, private-by-default sharing, monthly budgets, alerts
+1. **Foundation** (done): self-hosting, accounts, expenses and income, backups
+2. **Family** (done): invite members, roles, private-by-default sharing, monthly budgets, alerts
 3. **Receipts:** photo upload, read on your own server with OCR and a small local AI model, review screen
 4. **Savings and debt:** transfers, savings goals, loans and cards, multiple currencies, trips
 5. **Release:** reports, CSV export, recurring bills, Tailscale access, install to phone home screen, 1.0

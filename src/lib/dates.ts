@@ -30,6 +30,19 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Whole months from `from` to `to` ("2026-09" → "2026-11" is 2). Accepts "YYYY-MM" or "YYYY-MM-DD". */
+export function monthsBetween(from: string, to: string): number {
+  const [fy, fm] = from.split("-").map(Number);
+  const [ty, tm] = to.split("-").map(Number);
+  return (ty - fy) * 12 + (tm - fm);
+}
+
+/** Days left in the month including today, e.g. 4 on 27 November. */
+export function daysLeftInMonth(today: string): number {
+  const { end } = monthRange(today.slice(0, 7));
+  return Number(end.slice(8, 10)) - Number(today.slice(8, 10)) + 1;
+}
+
 export function formatMonth(month: string): string {
   const [y, m] = month.split("-").map(Number);
   return new Intl.DateTimeFormat("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }).format(

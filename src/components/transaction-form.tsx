@@ -6,7 +6,7 @@ import { currencySymbol } from "@/lib/money";
 
 type Option = { id: string; name: string };
 type CategoryOption = Option & { kind: "expense" | "income"; color: string };
-type AccountOption = Option & { currency: string };
+type AccountOption = Option & { currency: string; shared: boolean };
 
 export type TransactionFormValues = {
   id?: string;
@@ -17,6 +17,8 @@ export type TransactionFormValues = {
   categoryId: string;
   merchant: string;
   note: string;
+  paidBy: string;
+  shared: boolean;
 };
 
 export function TransactionForm({
@@ -24,12 +26,14 @@ export function TransactionForm({
   initial,
   accounts,
   categories,
+  members,
   mode,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: TransactionFormValues;
   accounts: AccountOption[];
   categories: CategoryOption[];
+  members: Option[];
   mode: "create" | "edit";
 }) {
   const [state, formAction] = useActionState(action, undefined);
@@ -37,7 +41,8 @@ export function TransactionForm({
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [accountId, setAccountId] = useState(initial.accountId);
   const visibleCategories = categories.filter((c) => c.kind === type);
-  const currency = accounts.find((a) => a.id === accountId)?.currency ?? "MYR";
+  const selectedAccount = accounts.find((a) => a.id === accountId);
+  const currency = selectedAccount?.currency ?? "MYR";
 
   function switchType(next: "expense" | "income") {
     setType(next);
@@ -145,6 +150,22 @@ export function TransactionForm({
         </div>
       </div>
 
+      {members.length > 1 ? (
+        <div>
+          <label htmlFor="paidBy" className="field-label">
+            {type === "expense" ? "Paid by" : "Received by"}
+          </label>
+          <select id="paidBy" name="paidBy" className="input" defaultValue={valueOf(state, "paidBy", initial.paidBy)}>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <FieldError state={state} name="paidBy" />
+        </div>
+      ) : null}
+
       <div>
         <label htmlFor="merchant" className="field-label">
           {type === "expense" ? "Shop or payee" : "From"}
@@ -167,6 +188,27 @@ export function TransactionForm({
         <textarea id="note" name="note" rows={2} className="input" defaultValue={valueOf(state, "note", initial.note)} maxLength={500} />
         <FieldError state={state} name="note" />
       </div>
+
+      {members.length < 2 ? null : selectedAccount?.shared ? (
+        <p className="rounded-xl bg-info-soft px-3.5 py-2.5 text-sm text-info">
+          {selectedAccount.name} is shared, so your household can see this entry.
+        </p>
+      ) : (
+        <label className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
+          <input
+            type="checkbox"
+            name="share"
+            defaultChecked={state?.values ? state.values.share === "on" : initial.shared}
+            className="mt-0.5 size-4 accent-[var(--accent)]"
+          />
+          <span className="text-sm">
+            <span className="block font-semibold">Share this entry with the household</span>
+            <span className="text-muted">
+              {selectedAccount?.name ?? "This account"} is private. Leave unticked to keep this entry to yourself.
+            </span>
+          </span>
+        </label>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <SubmitButton pendingText="Saving…" name="intent" value="save">

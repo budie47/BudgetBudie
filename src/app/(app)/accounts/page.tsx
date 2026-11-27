@@ -2,7 +2,8 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth";
+import { VisibilityPill } from "@/components/visibility-pill";
+import { canWrite, requireUser } from "@/lib/auth";
 import { ACCOUNT_TYPES } from "@/lib/defaults";
 import { formatMoney, sumAmounts } from "@/lib/money";
 import { getAccountsWithBalances } from "@/lib/queries";
@@ -10,8 +11,8 @@ import { getAccountsWithBalances } from "@/lib/queries";
 export const metadata: Metadata = { title: "Accounts" };
 
 export default async function AccountsPage() {
-  const { household } = await requireUser();
-  const all = await getAccountsWithBalances(household.id, true);
+  const { user, household } = await requireUser();
+  const all = await getAccountsWithBalances(household.id, user.id, true);
   const active = all.filter((a) => !a.archived);
   const archived = all.filter((a) => a.archived);
   const cur = household.baseCurrency;
@@ -22,13 +23,15 @@ export default async function AccountsPage() {
       <PageHeader
         title="Accounts"
         action={
-          <Link href="/accounts/new" className="btn-primary">
-            <Plus size={16} aria-hidden="true" /> Add
-          </Link>
+          canWrite(user) ? (
+            <Link href="/accounts/new" className="btn-primary">
+              <Plus size={16} aria-hidden="true" /> Add
+            </Link>
+          ) : null
         }
       />
       <div className="card mb-6 p-5">
-        <p className="text-sm text-muted">Total across accounts</p>
+        <p className="text-sm text-muted">Total across accounts you can see</p>
         <p className={`tabular font-display text-3xl font-extrabold ${total.startsWith("-") ? "text-bad" : ""}`}>
           {formatMoney(total, cur)}
         </p>
@@ -51,8 +54,12 @@ export default async function AccountsPage() {
                     >
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{a.name}</span>
-                        <span className="block text-sm text-muted">
-                          {a.transactionCount} {a.transactionCount === 1 ? "entry" : "entries"}
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                          <VisibilityPill visibility={a.visibility} />
+                          {a.ownerId !== user.id ? <span>{a.ownerName}&apos;s</span> : null}
+                          <span>
+                            {a.transactionCount} {a.transactionCount === 1 ? "entry" : "entries"}
+                          </span>
                         </span>
                       </span>
                       <span className={`tabular font-semibold ${a.balance.startsWith("-") ? "text-bad" : ""}`}>

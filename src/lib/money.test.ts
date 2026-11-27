@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatMoney, parseAmount, sumAmounts, toFixed2 } from "./money";
+import {
+  compareAmounts,
+  divideAmount,
+  formatAmount,
+  formatMoney,
+  parseAmount,
+  percentOf,
+  subtractAmounts,
+  sumAmounts,
+  toFixed2,
+} from "./money";
 
 describe("parseAmount", () => {
   it("accepts plain and grouped amounts", () => {
@@ -42,6 +52,17 @@ describe("formatting", () => {
     expect(sumAmounts(["0.10", "0.20"])).toBe("0.30");
     expect(sumAmounts(["83.85", "-100.00"])).toBe("-16.15");
     expect(sumAmounts([])).toBe("0.00");
+  });
+
+  it("subtracts, compares, divides and gives percentages", () => {
+    expect(subtractAmounts("1200.00", "1255.50")).toBe("-55.50");
+    expect(compareAmounts("10.00", "9.99")).toBe(1);
+    expect(compareAmounts("-1.00", "0")).toBe(-1);
+    expect(compareAmounts("5", "5.00")).toBe(0);
+    expect(divideAmount("1787.40", 4)).toBe("446.85");
+    expect(divideAmount("10.00", 3)).toBe("3.33");
+    expect(percentOf("980", "1200")).toBe(81.6);
+    expect(percentOf("5", "0")).toBe(100);
   });
 
   it("keeps sen exact where floats would drift", () => {

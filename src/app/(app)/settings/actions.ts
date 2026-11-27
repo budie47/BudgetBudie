@@ -54,7 +54,8 @@ function parseColor(value: FormDataEntryValue | null) {
 }
 
 export async function createCategory(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
+  if (user.role === "viewer") return { error: "Viewers can't change categories." };
   const name = String(formData.get("name") ?? "").trim();
   const kind = formData.get("kind") === "income" ? "income" : "expense";
   if (!name || name.length > 40) return { error: "Enter a category name under 40 characters.", values: { name } };
@@ -70,7 +71,8 @@ export async function createCategory(_prev: FormState, formData: FormData): Prom
 }
 
 export async function updateCategory(formData: FormData) {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
+  if (user.role === "viewer") return;
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   if (!isUuid(id) || !name || name.length > 40) return;
@@ -82,7 +84,8 @@ export async function updateCategory(formData: FormData) {
 }
 
 export async function setCategoryArchived(formData: FormData) {
-  const { household } = await requireUser();
+  const { user, household } = await requireUser();
+  if (user.role === "viewer") return;
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) return;
   await db

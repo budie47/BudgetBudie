@@ -3,7 +3,14 @@
 import { useFormStatus } from "react-dom";
 
 export type FormState =
-  | { error?: string; fieldErrors?: Record<string, string>; ok?: string; values?: Record<string, string> }
+  | {
+      error?: string;
+      fieldErrors?: Record<string, string>;
+      ok?: string;
+      values?: Record<string, string>;
+      /** Extra results to show once, such as a new invite link. */
+      data?: Record<string, string>;
+    }
   | undefined;
 
 /** What to show in a field: what was just submitted if the form came back with errors, else the initial value. */

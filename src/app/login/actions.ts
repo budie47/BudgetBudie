@@ -40,7 +40,7 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const ok = user
     ? await verifyPassword(user.passwordHash, password)
     : (await verifyPassword(await getDummyHash(), password), false);
-  if (!user || !ok) {
+  if (!user || !ok || user.disabled) {
     recordLoginFailure(key);
     return { error: "That email and password don't match.", values };
   }
