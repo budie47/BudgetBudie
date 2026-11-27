@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "hide_savings" boolean DEFAULT false NOT NULL;

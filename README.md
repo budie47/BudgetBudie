@@ -136,6 +136,7 @@ Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is ne
 ## Bills, reports and your data
 
 - **Bills and repeats** live under **Plan → Bills**. Turn on "Add it automatically" for fixed amounts like Netflix, salary or a loan instalment: the entry is added on the day. Leave it off for bills that change, like TNB or water: Home shows them a week before, and **Mark paid** adds the usual amount for you to adjust. **Repeat this every month** on any entry sets one up from it.
+- **Hide savings:** the eye button on Accounts (or Home) hides savings and asset balances and leaves them out of the totals, so a big number doesn't make spending feel easier. Each person chooses for themselves, and it follows you across devices. Savings goals still show their progress.
 - **Reports** (in the sidebar, or **Accounts → Reports**) show the last 12 months, spending by category against last month and the 3-month average, net worth at each month's end, and your most-bought items and top shops from scanned receipts.
 - **Export** from **Settings → Import and export**, or the CSV button on Reports. The file opens in Excel or Google Sheets.
 - **Import** a CSV from your bank's website, a spreadsheet, or a BudgetBudie export. BudgetBudie guesses the columns (date, description, debit and credit, or one amount column), shows a preview with any problems, skips entries you already have, and suggests categories from the shop names. Nothing is saved until you confirm.

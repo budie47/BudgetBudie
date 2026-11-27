@@ -53,6 +53,9 @@ export const users = pgTable("users", {
   role: userRole("role").notNull().default("member"),
   // Removed members keep their history but can no longer sign in.
   disabled: boolean("disabled").notNull().default(false),
+  // Hides savings and asset balances and totals, so a big number doesn't
+  // make spending feel easier. Each person chooses for themselves.
+  hideSavings: boolean("hide_savings").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
 });

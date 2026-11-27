@@ -3,6 +3,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createHash } from "node:crypto";
 import { db } from "@/db";
 import { categories, households, sessions, users } from "@/db/schema";
@@ -93,4 +94,13 @@ export async function setCategoryArchived(formData: FormData) {
     .set({ archived: formData.get("archived") === "1" })
     .where(and(eq(categories.id, id), eq(categories.householdId, household.id)));
   revalidatePath("/", "layout");
+}
+
+/** Shows or hides savings and asset balances for the signed-in person. */
+export async function setHideSavings(formData: FormData) {
+  const { user } = await requireUser();
+  await db.update(users).set({ hideSavings: formData.get("hide") === "1" }).where(eq(users.id, user.id));
+  revalidatePath("/", "layout");
+  const back = String(formData.get("back") ?? "");
+  redirect(["/", "/accounts", "/reports"].includes(back) ? back : "/accounts");
 }

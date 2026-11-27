@@ -11,7 +11,8 @@ import { GroupedTransactions } from "@/components/transaction-list";
 import { canWrite, requireUser } from "@/lib/auth";
 import { getBudgetStatuses } from "@/lib/budgets";
 import { getDebts, dueSoon } from "@/lib/debts";
-import { accountTypeLabel } from "@/lib/defaults";
+import { accountTypeLabel, isSavingsType } from "@/lib/defaults";
+import { HiddenAmount, SavingsToggle } from "@/components/savings-toggle";
 import { daysLeftInMonth, formatDayMonth, formatMonth, monthRange, todayIn } from "@/lib/dates";
 import { divideAmount, formatMoney, percentOf, subtractAmounts, sumAmounts } from "@/lib/money";
 import { getAccountsWithBalances, getActivity, getMembers, getMonthTotals } from "@/lib/queries";
@@ -64,7 +65,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const alerts = budgetRows.filter((b) => b.state !== "ok").sort((a, b) => b.percent - a.percent);
   const net = subtractAmounts(totals.income, totals.expense);
   const everyday = accountRows.filter((a) => a.type !== "loan");
-  const totalBalance = sumAmounts(everyday.filter((a) => a.currency === cur).map((a) => a.balance));
+  // With savings hidden, their balances are masked and left out of the total.
+  const hideSavings = user.hideSavings;
+  const totalBalance = sumAmounts(
+    everyday.filter((a) => a.currency === cur && !(hideSavings && isSavingsType(a.type))).map((a) => a.balance),
+  );
   const firstName = user.name.split(" ")[0];
   const writer = canWrite(user);
 
@@ -327,9 +332,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <h2 id="accounts-heading" className="text-lg font-bold">
             Accounts
           </h2>
-          <Link href="/accounts" className="text-sm font-semibold text-accent">
-            Manage
-          </Link>
+          <span className="flex items-center gap-4">
+            <SavingsToggle hidden={hideSavings} back="/" compact />
+            <Link href="/accounts" className="text-sm font-semibold text-accent">
+              Manage
+            </Link>
+          </span>
         </div>
         <ul className="flex flex-col divide-y divide-line">
           {everyday.map((a) => (
@@ -341,14 +349,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   {a.visibility === "household" ? " · Household" : ""}
                 </span>
               </span>
-              <span className={`tabular font-semibold ${a.balance.startsWith("-") ? "text-bad" : ""}`}>
-                {formatMoney(a.balance, a.currency)}
-              </span>
+              {hideSavings && isSavingsType(a.type) ? (
+                <span className="font-semibold">
+                  <HiddenAmount currency={a.currency === "MYR" ? "RM" : a.currency} />
+                </span>
+              ) : (
+                <span className={`tabular font-semibold ${a.balance.startsWith("-") ? "text-bad" : ""}`}>
+                  {formatMoney(a.balance, a.currency)}
+                </span>
+              )}
             </li>
           ))}
         </ul>
         <div className="mt-2 flex justify-between border-t border-line pt-3 text-sm">
-          <span className="text-muted">Total in {cur}</span>
+          <span className="text-muted">{hideSavings ? `Everyday money in ${cur}` : `Total in ${cur}`}</span>
           <span className="tabular font-bold">{formatMoney(totalBalance, cur)}</span>
         </div>
       </section>

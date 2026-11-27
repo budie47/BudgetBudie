@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (27 November 2026)
+
+- Hide savings: an eye button on Accounts and Home hides savings and asset balances and leaves them out of the totals and Reports' net worth. It's a setting per person and follows you across devices.
+
 ## 1.0.0 (27 November 2026)
 
 The first release. BudgetBudie is a self-hosted family budgeting app that runs in Docker on your own server.

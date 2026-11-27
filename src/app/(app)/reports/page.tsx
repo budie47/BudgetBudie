@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { SavingsToggle } from "@/components/savings-toggle";
 import { requireUser } from "@/lib/auth";
 import { formatMonth, formatShortMonth, isValidMonth, monthRange, shiftMonth, todayIn } from "@/lib/dates";
 import { formatMoney, percentOf, subtractAmounts } from "@/lib/money";
@@ -41,7 +42,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [series, categories, worth, items, shops] = await Promise.all([
     getMonthlySeries(household.id, user.id, month),
     getCategoryComparison(household.id, user.id, month),
-    getNetWorthSeries(household.id, user.id, month, today, base),
+    user.hideSavings ? Promise.resolve([{ month, value: "0.00" }]) : getNetWorthSeries(household.id, user.id, month, today, base),
     getTopItems(household.id, user.id, threeMonths.start, threeMonths.end),
     getTopShops(household.id, user.id, threeMonths.start, threeMonths.end),
   ]);
@@ -196,6 +197,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </section>
           ) : null}
 
+          {user.hideSavings ? (
+            <section className="card flex flex-wrap items-center justify-between gap-3 p-5" aria-labelledby="worth-heading">
+              <div>
+                <h2 id="worth-heading" className="font-sans text-base font-bold">
+                  Net worth
+                </h2>
+                <p className="text-sm text-muted">Hidden, because you&apos;ve chosen to hide savings and assets.</p>
+              </div>
+              <SavingsToggle hidden back="/reports" />
+            </section>
+          ) : (
           <section className="card flex flex-col gap-3 p-5" aria-labelledby="worth-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="worth-heading" className="font-sans text-base font-bold">
@@ -231,6 +243,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               month&apos;s rate.
             </p>
           </section>
+          )}
 
           <div className="grid gap-5 md:grid-cols-2">
             <section className="card flex flex-col gap-2 p-5" aria-labelledby="items-heading">
