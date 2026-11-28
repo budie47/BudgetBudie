@@ -27,6 +27,8 @@ jobs:
   image:
     needs: test
     runs-on: ubuntu-latest
+    # A normal build takes under 15 minutes; fail a stuck one instead of waiting 6 hours.
+    timeout-minutes: 60
     strategy:
       matrix:
         include:
