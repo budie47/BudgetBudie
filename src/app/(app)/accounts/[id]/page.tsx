@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DebtCard } from "@/components/debt-card";
+import { DebtCard, paidText, StatusPill } from "@/components/debt-card";
 import { SubmitButton } from "@/components/form-bits";
 import { PageHeader } from "@/components/page-header";
 import { VisibilityPill } from "@/components/visibility-pill";
 import { canWrite, requireUser } from "@/lib/auth";
-import { todayIn } from "@/lib/dates";
+import { formatMonth, todayIn } from "@/lib/dates";
 import { getDebts } from "@/lib/debts";
 import { accountTypeLabel, CURRENCIES, isDebtType } from "@/lib/defaults";
 import { formatMoney, subtractAmounts } from "@/lib/money";
@@ -51,6 +51,33 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <div className="mb-6">
           <DebtCard d={debtStatus} canPay={false} />
         </div>
+      ) : null}
+
+      {debtStatus && debtStatus.months.some((m) => m.status) ? (
+        <section className="mb-6">
+          <h2 className="mb-2 px-1 font-sans text-xs font-bold tracking-wider text-muted uppercase">Monthly payments</h2>
+          <ul className="card divide-y divide-line">
+            {[...debtStatus.months]
+              .reverse()
+              .filter((m) => m.status)
+              .map((m) => (
+                <li key={m.month} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{formatMonth(m.month)}</span>
+                    <span className="tabular block text-sm text-muted">
+                      {paidText(m, debtStatus)} · {formatMoney(m.owedAtEnd, account.currency)} owed after
+                    </span>
+                  </span>
+                  <StatusPill status={m.status!} />
+                </li>
+              ))}
+          </ul>
+          <p className="mt-2 px-1 text-sm text-muted">
+            {debtStatus.minimum
+              ? `A month counts as paid once the payments in it reach ${formatMoney(debtStatus.minimum, account.currency)}.`
+              : `Any payment counts for now. Add the ${account.type === "loan" ? "monthly instalment" : "minimum payment"} below to check each month against it.`}
+          </p>
+        </section>
       ) : null}
 
       {isOwner ? (

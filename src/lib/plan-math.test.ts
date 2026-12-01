@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dueDateIn, dueDates, formatDateRange, nextOccurrence } from "./dates";
-import { goalProjection, payoffMonths } from "./plan-math";
+import { debtMonthStatus, goalProjection, payoffMonths } from "./plan-math";
 
 describe("payoffMonths", () => {
   it("divides evenly without interest", () => {
@@ -64,5 +64,27 @@ describe("nextOccurrence", () => {
   it("handles weeks and years", () => {
     expect(nextOccurrence("2026-12-29", "weekly", 2, 29)).toBe("2027-01-12");
     expect(nextOccurrence("2028-02-29", "yearly", 1, 29)).toBe("2029-02-28");
+  });
+});
+
+describe("debtMonthStatus", () => {
+  const owing = { owedAtStart: "10000.00", owedAtEnd: "9500.00" };
+  it("is paid once payments reach the minimum", () => {
+    expect(debtMonthStatus({ ...owing, paid: "500.00", minimum: "500.00" })).toBe("paid");
+    expect(debtMonthStatus({ ...owing, paid: "800.00", minimum: "500.00" })).toBe("paid");
+  });
+  it("is unpaid below the minimum or with no payment", () => {
+    expect(debtMonthStatus({ ...owing, paid: "499.99", minimum: "500.00" })).toBe("unpaid");
+    expect(debtMonthStatus({ ...owing, paid: "0", minimum: "500.00" })).toBe("unpaid");
+  });
+  it("counts any payment when there's no minimum", () => {
+    expect(debtMonthStatus({ ...owing, paid: "50.00", minimum: null })).toBe("paid");
+    expect(debtMonthStatus({ ...owing, paid: "0", minimum: null })).toBe("unpaid");
+  });
+  it("is paid when a smaller last payment clears the debt", () => {
+    expect(debtMonthStatus({ paid: "120.00", minimum: "500.00", owedAtStart: "120.00", owedAtEnd: "0.00" })).toBe("paid");
+  });
+  it("has no status when nothing was owed", () => {
+    expect(debtMonthStatus({ paid: "0", minimum: "100.00", owedAtStart: "0.00", owedAtEnd: "250.00" })).toBeNull();
   });
 });

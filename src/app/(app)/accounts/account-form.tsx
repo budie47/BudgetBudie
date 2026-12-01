@@ -154,7 +154,7 @@ export function AccountForm({
           ) : null}
           <div>
             <label htmlFor="monthlyPayment" className="field-label">
-              {type === "loan" ? "Monthly instalment" : "Usual monthly payment"} <span className="font-normal text-muted">(optional)</span>
+              {type === "loan" ? "Monthly instalment" : "Minimum monthly payment"} <span className="font-normal text-muted">(optional)</span>
             </label>
             <input
               id="monthlyPayment"
@@ -164,6 +164,7 @@ export function AccountForm({
               defaultValue={valueOf(state, "monthlyPayment", initial.monthlyPayment)}
               placeholder="0.00"
             />
+            <p className="mt-1.5 text-sm text-muted">A month counts as paid once you&apos;ve paid at least this much.</p>
             <FieldError state={state} name="monthlyPayment" />
           </div>
           <div>

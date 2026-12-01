@@ -107,6 +107,12 @@ export function formatShortMonth(month: string): string {
   );
 }
 
+/** "Dec", or "December" when long. */
+export function monthName(month: string, style: "short" | "long" = "short"): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-MY", { month: style, timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
 /** "5 Dec" */
 export function formatDayMonth(dateStr: string): string {
   return new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", timeZone: "UTC" }).format(

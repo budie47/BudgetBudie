@@ -1,6 +1,8 @@
 // Estimates for debts and savings goals. These are projections shown to the
 // user, never stored, so ordinary floating-point maths is fine here.
 
+import { compareAmounts } from "./money";
+
 /**
  * Months until a debt is paid off at a fixed monthly payment, with interest
  * charged monthly on the remaining balance. Returns null when the payment
@@ -47,4 +49,24 @@ export function goalProjection(opts: {
   const neededPerMonth = remaining / monthsLeft;
   const status = opts.targetDate < opts.today ? "behind" : opts.pace + 0.005 >= neededPerMonth ? "on_track" : "behind";
   return { remaining, neededPerMonth, monthsLeft, monthsAtPace, status };
+}
+
+/**
+ * Whether a debt's payment for one month was made. A month is paid once the
+ * payments in it reach the minimum (the monthly instalment), or once they
+ * clear the debt; anything less is unpaid. Without a minimum, any payment
+ * counts. Returns null when nothing was owed going into the month.
+ * Amounts are positive strings: `owedAtStart` and `owedAtEnd` are what was
+ * owed before and after the month (0 or less when nothing was owed).
+ */
+export function debtMonthStatus(opts: {
+  paid: string;
+  minimum: string | null;
+  owedAtStart: string;
+  owedAtEnd: string;
+}): "paid" | "unpaid" | null {
+  const anyPaid = compareAmounts(opts.paid, "0") > 0;
+  if (!anyPaid) return compareAmounts(opts.owedAtStart, "0") > 0 ? "unpaid" : null;
+  if (!opts.minimum || compareAmounts(opts.paid, opts.minimum) >= 0) return "paid";
+  return compareAmounts(opts.owedAtEnd, "0") <= 0 ? "paid" : "unpaid";
 }

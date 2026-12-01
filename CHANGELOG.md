@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (1 December 2026)
+
+- Debts show what's outstanding and how many payments are left.
+- Each debt has a monthly status: a month is **Paid** once the payments in it reach the monthly instalment (or a credit card's minimum payment), and **Unpaid** if they fall short. The Debts page shows this month plus the last six, and each debt's page lists the last 12 months with what was paid and what was owed after.
+- A due-date reminder now stays on Home until the full instalment is paid, not just any part of it.
+
 ## 1.1.0 (27 November 2026)
 
 - Hide savings: an eye button on Accounts and Home hides savings and asset balances and leaves them out of the totals and Reports' net worth. It's a setting per person and follows you across devices.

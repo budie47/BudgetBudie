@@ -20,7 +20,7 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Receipt scanning on your own server: snap a photo or upload a PDF, it's read in the background, and you review the items before saving. English and Bahasa Melayu, SST, service charge, discounts and 5-sen rounding. One receipt can split into entries by category
 - Transfers between accounts, which never count as spending
 - Savings goals with a target date, progress, and what you need to save each month
-- Debts: car loan, housing loan, PTPTN, personal loans and credit cards, with due-date reminders and an estimated payoff date
+- Debts: car loan, housing loan, PTPTN, personal loans and credit cards, with due-date reminders, monthly paid/unpaid status and an estimated payoff date
 - Spending abroad: enter the amount in THB, SGD or any of 27 currencies and see it in RM, using Bank Negara Malaysia's daily rate or the amount on your card statement
 - Trips that group travel spending, with a trip budget, and fill in the local currency while you're away
 - Bills and repeats: subscriptions, salary and instalments added automatically, and reminders on Home for bills that change, like electricity
@@ -127,7 +127,7 @@ Categories are suggested from what you chose before for the same item or shop, t
 
 - **Transfers** move money between accounts: topping up an e-wallet, saving, paying a credit card. They change both balances and never count as spending or income.
 - **Savings goals** live under **Plan → Savings**. A goal has a target, an optional date, and the account where its money is kept. **Add money** records a transfer into that account tagged with the goal. The goal shows what you need to save each month and whether your recent pace is enough.
-- **Debts** are loan or credit card accounts, shown under **Plan → Debts**. Paying one is a transfer into it. Add the monthly instalment and due day to get a reminder on Home a week before, and an estimated payoff date. If interest is added, use **Update the balance** on the debt to match your statement.
+- **Debts** are loan or credit card accounts, shown under **Plan → Debts**. Paying one is a transfer into it. Add the monthly instalment (or a card's minimum payment) and due day to get a reminder on Home a week before, an estimated payoff date and the number of payments left. Each month is marked **Paid** once the payments in it reach the instalment, or **Unpaid** if they fall short. If interest is added, use **Update the balance** on the debt to match your statement.
 - **Other currencies:** pick the currency next to the amount. BudgetBudie shows the RM value at Bank Negara Malaysia's noon rate for that day, and you can change it to the amount on your card statement. Budgets and totals always use the RM amount. An account can also be in another currency, such as a travel cash wallet in baht.
 - **Trips** group travel spending. While a trip is on, new expenses and receipts start in its currency and are tagged with it. The trip page shows the total in RM, by category and by currency.
 

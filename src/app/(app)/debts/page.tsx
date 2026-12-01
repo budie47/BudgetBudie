@@ -21,6 +21,8 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const owed = sumAmounts(inBase.map((d) => d.owed));
   const paid = sumAmounts(inBase.map((d) => d.paidThisMonth));
   const writer = canWrite(user);
+  const due = debts.filter((d) => d.months.at(-1)!.status && Number(d.owed) > 0);
+  const paidCount = due.filter((d) => d.months.at(-1)!.status === "paid").length;
   const loans = debts.filter((d) => d.type === "loan");
   const cards = debts.filter((d) => d.type === "credit_card");
 
@@ -48,8 +50,19 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
           <div className="card mb-5 p-5">
             <p className="text-sm text-muted">Total owed</p>
             <p className="tabular font-display text-3xl font-extrabold">{formatMoney(owed, base)}</p>
+            {due.length ? (
+              <p className={`mt-1 text-sm font-semibold ${paidCount === due.length ? "text-accent" : "text-bad"}`}>
+                {paidCount === due.length
+                  ? `All ${due.length === 1 ? "" : `${due.length} `}paid this month`
+                  : paidCount === 0
+                    ? due.length === 1
+                      ? "Not paid this month"
+                      : `None of ${due.length} paid this month`
+                    : `${paidCount} of ${due.length} paid this month`}
+              </p>
+            ) : null}
             <p className="mt-1 text-sm text-muted">
-              Balances go down as you record payments. Payoff dates are estimated from your monthly instalments.
+              Balances go down as you record payments. A month counts as paid once its payments reach the monthly instalment or minimum payment.
             </p>
           </div>
           {[
