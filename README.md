@@ -27,6 +27,7 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Reports: month by month income and spending, where the money went compared with last month, net worth over time, most-bought items and top shops
 - CSV export of everything you can see, and CSV import of bank statements with a preview, duplicate check and category suggestions
 - Installs to your phone's home screen and opens like an app, over Tailscale's HTTPS address
+- Ask Claude about your budget: a read-only MCP server built in, with personal access tokens that see only what you can see
 - Nightly database backups to any folder or network share, with a restore command
 - Works on phones, tablets and desktops, in light and dark mode
 
@@ -141,6 +142,23 @@ Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is ne
 - **Export** from **Settings → Import and export**, or the CSV button on Reports. The file opens in Excel or Google Sheets.
 - **Import** a CSV from your bank's website, a spreadsheet, or a BudgetBudie export. BudgetBudie guesses the columns (date, description, debit and credit, or one amount column), shows a preview with any problems, skips entries you already have, and suggests categories from the shop names. Nothing is saved until you confirm.
 
+## Ask Claude about your budget (MCP)
+
+BudgetBudie has a built-in [MCP](https://modelcontextprotocol.io) server, so Claude Code (or another assistant that supports MCP over HTTP) can read your data and answer questions like "how much did we spend on groceries last month?" or "which debts are unpaid this month?".
+
+1. In BudgetBudie, open **Settings → Claude access**, ideally from the Tailscale address so the token travels over HTTPS.
+2. Create a token. It's shown once, together with the command to run, which looks like this:
+
+   ```bash
+   claude mcp add --transport http --scope user budgetbudie https://budgetbudie.your-tailnet.ts.net/api/mcp --header "Authorization: Bearer bb_..."
+   ```
+
+3. Start a new Claude Code session and ask away.
+
+It's **read-only** and acts as you: family members' private accounts stay private, and if you hide savings, they stay hidden. Tools cover the overview, accounts, transaction search, month summaries with budgets, debts, goals, bills, trips, trends and top shops. Revoke a token from the same page; changing your password, or an owner resetting it, revokes them all.
+
+What Claude reads becomes part of your conversation with it, like anything you paste in. The server needs to be reachable from the computer running the assistant (home network or Tailscale), so claude.ai on the web or phone can't use it unless BudgetBudie is on the public internet, which isn't recommended.
+
 ## Install on your phone
 
 Open BudgetBudie at its Tailscale address (see below), then:
@@ -185,7 +203,7 @@ Database changes are applied automatically when the app starts. Take a backup fi
 - Your data stays in the database and folders on your server
 - No telemetry, no tracking, no calls home. The one outside request is for exchange rates, which sends only a currency code and month to Bank Negara Malaysia, and can be turned off with `FX_SOURCE=off`
 - Fonts are bundled with the app, so pages don't load anything from Google or other sites
-- Passwords are hashed with Argon2id; sessions are stored as hashes
+- Passwords are hashed with Argon2id; sessions and access tokens are stored as hashes
 
 ## Development
 

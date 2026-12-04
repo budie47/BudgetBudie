@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
+import { revokeAllApiTokens } from "@/lib/api-tokens";
 import { invites, sessions, users } from "@/db/schema";
 import type { FormState } from "@/components/form-bits";
 import { hashPassword, requireOwner } from "@/lib/auth";
@@ -70,6 +71,7 @@ export async function resetMemberPassword(_prev: FormState, formData: FormData):
   const temporary = randomBytes(9).toString("base64url");
   await db.update(users).set({ passwordHash: await hashPassword(temporary) }).where(eq(users.id, member.id));
   await db.delete(sessions).where(eq(sessions.userId, member.id));
+  await revokeAllApiTokens(member.id);
   return {
     ok: `Temporary password for ${member.name}. Give it to them in person; they should change it in Settings after signing in.`,
     data: { password: temporary },
@@ -82,7 +84,10 @@ export async function setMemberDisabled(formData: FormData) {
   if (member && member.role !== "owner") {
     const disabled = formData.get("disabled") === "1";
     await db.update(users).set({ disabled }).where(eq(users.id, member.id));
-    if (disabled) await db.delete(sessions).where(eq(sessions.userId, member.id));
+    if (disabled) {
+      await db.delete(sessions).where(eq(sessions.userId, member.id));
+      await revokeAllApiTokens(member.id);
+    }
   }
   revalidatePath("/settings/family");
 }

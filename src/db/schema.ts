@@ -97,6 +97,24 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+// Personal access tokens for the MCP endpoint, so an AI assistant can read
+// what this person can see. Read-only; revoked by deleting the row.
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // SHA-256 of the token; the raw token is shown once and never stored.
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [index("api_tokens_user_idx").on(t.userId)],
+);
+
 export const accounts = pgTable(
   "accounts",
   {
@@ -405,6 +423,7 @@ export type Invite = typeof invites.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type Trip = typeof trips.$inferSelect;
 export type Recurring = typeof recurring.$inferSelect;
+export type ApiToken = typeof apiTokens.$inferSelect;
 export type DebtKind = (typeof debtKind.enumValues)[number];
 export type Visibility = (typeof visibility.enumValues)[number];
 export type UserRole = (typeof userRole.enumValues)[number];

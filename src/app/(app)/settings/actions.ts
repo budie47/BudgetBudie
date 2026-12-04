@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash } from "node:crypto";
 import { db } from "@/db";
+import { revokeAllApiTokens } from "@/lib/api-tokens";
 import { categories, households, sessions, users } from "@/db/schema";
 import type { FormState } from "@/components/form-bits";
 import { SESSION_COOKIE, hashPassword, requireUser, verifyPassword } from "@/lib/auth";
@@ -46,7 +47,8 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
   const thisSession = createHash("sha256").update(token).digest("hex");
   await db.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, thisSession)));
-  return { ok: "Password changed. Other devices have been signed out." };
+  await revokeAllApiTokens(user.id);
+  return { ok: "Password changed. Other devices have been signed out and Claude access tokens revoked." };
 }
 
 function parseColor(value: FormDataEntryValue | null) {

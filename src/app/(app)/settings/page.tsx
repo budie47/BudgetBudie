@@ -46,6 +46,13 @@ export default async function SettingsPage() {
           </span>
           <ChevronRight className="text-muted" aria-hidden="true" />
         </Link>
+        <Link href="/settings/claude" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
+          <span>
+            <span className="block text-lg font-bold">Claude access</span>
+            <span className="block text-sm text-muted">Let an AI assistant read your budget through MCP (read-only)</span>
+          </span>
+          <ChevronRight className="text-muted" aria-hidden="true" />
+        </Link>
         <Link href="/settings/categories" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
           <span>
             <span className="block text-lg font-bold">Categories</span>

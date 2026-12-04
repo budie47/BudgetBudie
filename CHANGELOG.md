@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (4 December 2026)
+
+- Ask Claude about your budget: a built-in, read-only MCP server at `/api/mcp`. Create a personal access token under **Settings → Claude access** and connect Claude Code with one command.
+- Tools: overview, accounts, categories, transaction search with totals, month summary with budgets, debts with monthly status, goals, bills, trips, trends and top shops and items.
+- Tokens see only what their owner sees in the app, respect hidden savings, are stored as hashes, and are revoked when the password is changed or reset, or the member is removed.
+
 ## 1.2.0 (1 December 2026)
 
 - Debts show what's outstanding and how many payments are left.
