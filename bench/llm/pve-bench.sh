@@ -15,6 +15,7 @@ NODE=node:22-alpine3.24
 VOL=bb-llm-models
 NET=bb-llm-net
 NAME=bb-llm-bench
+MEM=${BENCH_MEMORY:-3g}
 MODELS="${BENCH_MODELS:-
 unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
 unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf
@@ -52,7 +53,7 @@ for m in $MODELS; do
   echo
   echo "=== $label ==="
   docker rm -f "$NAME" >/dev/null 2>&1 || true
-  docker run -d --name "$NAME" --network "$NET" --memory 3g --memory-swap 3g -v "$VOL":/models "$IMAGE" \
+  docker run -d --name "$NAME" --network "$NET" --memory "$MEM" --memory-swap "$MEM" -v "$VOL":/models "$IMAGE" \
     -m "/models/$file" --host 0.0.0.0 --port 8080 -c 4096 -t "$(nproc)" -np 1 >/dev/null
   ready=no
   for _ in $(seq 1 120); do
