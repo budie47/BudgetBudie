@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 (9 December 2026)
+
+- With `ASK_AI_REWORD=on`, Gemini now writes a real reply instead of repeating the answer: the direct answer first, then what matters most (the goal furthest behind, the bill due first), in natural English or Malay. Answers that are only a list, like goals and debts, get a reply too.
+- The number check is unchanged: a reply with any number that isn't in the answer is thrown away. When that happens, the server log says why.
+
 ## 1.6.0 (9 December 2026)
 
 - **Ask with Google Gemini** (optional, off by default): set `ASK_AI=gemini` and a paid `GEMINI_API_KEY` and Ask uses Gemini for questions its own rules can't read. With `ASK_AI_REWORD=on`, Gemini also words the answers in English or Malay.

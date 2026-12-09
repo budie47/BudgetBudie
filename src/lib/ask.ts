@@ -65,8 +65,9 @@ export async function answer(ctx: Ctx, text: string, prev: AskContext | null, ch
   let reply = await build(ctx, parsed, lang);
 
   let plain: string[] | null = null;
-  if (ai?.reword && reply.lines.length && parsed.intent !== "other" && parsed.intent !== "investment") {
-    const lines = await aiWord(ai, { question: text, today, title: reply.title, lines: reply.lines, lang });
+  if (ai?.reword && (reply.lines.length || reply.rows.length) && parsed.intent !== "other" && parsed.intent !== "investment") {
+    const rows = reply.rows.map(({ label, value, note }) => ({ label, value, note }));
+    const lines = await aiWord(ai, { question: text, today, title: reply.title, lines: reply.lines, rows, lang });
     if (lines) {
       plain = reply.lines;
       reply = { ...reply, lines };

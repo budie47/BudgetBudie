@@ -79,8 +79,8 @@ export default async function SettingsPage() {
             <>
               <p className="text-sm text-muted">
                 Ask uses Google Gemini ({ai.model}) to read questions its own rules can&apos;t
-                {ai.reword ? ", and to word answers more naturally" : ""}. Every number is still worked out here. Only the
-                question{ai.reword ? " and the answer's wording (amounts, and any goal, debt or category names in it) are" : " is"}{" "}
+                {ai.reword ? ", and to write the answers as a natural reply" : ""}. Every number is still worked out here. Only the
+                question{ai.reword ? " and the answer (amounts, and goal, debt or category names in it) are" : " is"}{" "}
                 sent, never your entries or accounts. Each answer says when Gemini was used.
               </p>
               <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm">

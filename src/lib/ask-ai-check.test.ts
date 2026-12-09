@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRead, checkWording, numbersIn, readInstructions, wordInput, wordInstructions } from "./ask-ai-check";
+import { checkRead, checkWording, numbersIn, readInstructions, wordInput, wordInstructions, wordSource } from "./ask-ai-check";
 import { aiNote } from "./ask-words";
 
 const today = "2026-12-09";
@@ -65,32 +65,39 @@ describe("numbersIn", () => {
 
 describe("checkWording", () => {
   const source = ["Can I afford a RM 2,000 phone?", "Yes, from what's free this month", "You have RM 2,300.00 free after bills.", "That leaves RM 300.00."];
+  const ok = (raw: unknown, lang: "en" | "ms" = "en", maxLines = 3) => checkWording(raw, { source, lang, maxLines });
 
-  it("accepts a rewording that keeps the numbers", () => {
-    const raw = { lines: ["Yes, you can. You have RM 2,300.00 free after bills, so the phone leaves you RM 300.00."] };
-    expect(checkWording(raw, { source, lang: "en", maxLines: 4 })).toEqual(raw.lines);
+  it("accepts a reply that keeps the numbers, with or without .00", () => {
+    const raw = { lines: ["Yes, you can! You've got RM 2,300 free after bills, so the phone still leaves you RM 300.00."] };
+    expect(ok(raw)).toEqual({ lines: raw.lines });
   });
 
-  it("rejects new or changed numbers", () => {
-    expect(checkWording({ lines: ["You have about RM 2,000 spare."] }, { source: ["You have RM 2,300.00 free."], lang: "en", maxLines: 4 })).toBeNull();
-    expect(checkWording({ lines: ["You'd still have RM 300.00, around 13% of it."] }, { source, lang: "en", maxLines: 4 })).toBeNull();
+  it("rejects new or worked-out numbers", () => {
+    expect(checkWording({ lines: ["You have about RM 2,000 spare."] }, { source: ["You have RM 2,300.00 free."], lang: "en", maxLines: 3 })).toEqual({ reason: "a number not in the answer" });
+    expect(ok({ lines: ["You'd still have RM 300.00, around 13% of it."] })).toEqual({ reason: "a number not in the answer" });
   });
 
   it("rejects the wrong language", () => {
-    expect(checkWording({ lines: ["Yes, you can afford it with RM 300.00 left."] }, { source, lang: "ms", maxLines: 4 })).toBeNull();
-    const ms = { lines: ["Ya, anda boleh beli telefon ini. Selepas bil, anda ada RM 2,300.00 dan masih tinggal RM 300.00 untuk bulan ini."] };
-    expect(checkWording(ms, { source, lang: "ms", maxLines: 4 })).toEqual(ms.lines);
+    expect(ok({ lines: ["Yes, you can afford it with RM 300.00 left."] }, "ms")).toEqual({ reason: "wrong language" });
+    const ms = { lines: ["Boleh! Selepas bil, anda masih ada RM 2,300 dan baki RM 300 untuk bulan ini."] };
+    expect(ok(ms, "ms")).toEqual({ lines: ms.lines });
   });
 
   it("rejects too many lines, links and odd shapes", () => {
-    expect(checkWording({ lines: ["a", "b", "c"] }, { source, lang: "en", maxLines: 2 })).toBeNull();
-    expect(checkWording({ lines: ["See https://example.com for more."] }, { source, lang: "en", maxLines: 4 })).toBeNull();
-    expect(checkWording({ lines: [] }, { source, lang: "en", maxLines: 4 })).toBeNull();
-    expect(checkWording({ text: "hi" }, { source, lang: "en", maxLines: 4 })).toBeNull();
+    expect(ok({ lines: ["a", "b", "c"] }, "en", 2)).toEqual({ reason: "too long" });
+    expect(ok({ lines: ["See https://example.com for more."] })).toEqual({ reason: "link or markup" });
+    expect(ok({ lines: [] })).toEqual({ reason: "empty" });
+    expect(ok({ text: "hi" })).toEqual({ reason: "not the expected shape" });
   });
 
   it("strips list markers and bold", () => {
-    expect(checkWording({ lines: ["- **Yes**, you can buy it."] }, { source, lang: "en", maxLines: 4 })).toEqual(["Yes, you can buy it."]);
+    expect(ok({ lines: ["- **Yes**, you can buy it."] })).toEqual({ lines: ["Yes, you can buy it."] });
+  });
+
+  it("allows numbers from the detail rows", () => {
+    const answer = { question: "is my rainy day stash ok", title: "7 goals, none with a target date", lines: [], rows: [{ label: "Emergency Fund", value: "RM 479.82 / RM 1,000.00", note: "47% saved, no target date" }] };
+    const raw = { lines: ["Your Emergency Fund is 47% of the way, RM 479.82 of RM 1,000."] };
+    expect(checkWording(raw, { source: wordSource(answer), lang: "en", maxLines: 3 })).toEqual({ lines: raw.lines });
   });
 });
 
@@ -105,7 +112,10 @@ describe("prompts", () => {
 
   it("ask for the right language and list the answer", () => {
     expect(wordInstructions("ms")).toContain("Malay");
-    expect(wordInput({ question: "q?", title: "T", lines: ["one", "two"] })).toBe("Question: q?\nAnswer title: T\nAnswer:\n- one\n- two");
+    expect(wordInput({ question: "q?", title: "T", lines: ["one", "two"], rows: [] })).toBe("Question: q?\nAnswer: T\n- one\n- two");
+    expect(wordInput({ question: "q?", title: "T", lines: [], rows: [{ label: "A", value: "RM 1.00", note: "n" }, { label: "B", value: "2" }] })).toBe(
+      "Question: q?\nAnswer: T\nDetails:\n- A: RM 1.00 (n)\n- B: 2",
+    );
   });
 });
 

@@ -194,11 +194,11 @@ A small local AI model was tested to word the answers and read harder questions;
 Ask can use Google Gemini for two jobs, and only these:
 
 1. **Reading questions its rules can't.** When a question doesn't match any rule, Gemini says what kind of question it is and picks out the price, date and item. BudgetBudie then works out the answer as usual. A price is only used if it's in the question.
-2. **Wording answers** (only with `ASK_AI_REWORD=on`). Gemini rewords the answer in English or Malay. Every number in its wording must already be in the answer, or the plain answer is shown instead.
+2. **Wording answers** (only with `ASK_AI_REWORD=on`). Gemini turns the answer into a natural reply in English or Malay: the direct answer first, then what matters most in the details. Every number in its reply must already be in the answer, or the plain answer is shown instead.
 
 Each answer says when Gemini was used, and a worded answer has a link to show the plain one. If Gemini is slow, failing or out of calls for the month, Ask answers with its rules as usual.
 
-**What is sent to Google:** the question (and for follow-ups, how the last one was read). With `ASK_AI_REWORD=on`, also the answer's title and sentences, which include amounts and can include goal, debt or category names. Your entries, accounts and the rest of your data are never sent. Use a **paid** API key: Google says it doesn't use paid-tier content to improve its products, but it does use free-tier content.
+**What is sent to Google:** the question (and for follow-ups, how the last one was read). With `ASK_AI_REWORD=on`, also the answer's title, sentences and details, which include amounts and can include goal, debt or category names. Your entries, accounts and the rest of your data are never sent. Use a **paid** API key: Google says it doesn't use paid-tier content to improve its products, but it does use free-tier content.
 
 To turn it on:
 

@@ -3,7 +3,7 @@ import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aiUsage } from "@/db/schema";
-import { checkRead, checkWording, READ_SCHEMA, readInstructions, WORD_SCHEMA, wordInput, wordInstructions } from "./ask-ai-check";
+import { checkRead, checkWording, READ_SCHEMA, readInstructions, WORD_SCHEMA, wordInput, wordInstructions, wordSource, type WordRow } from "./ask-ai-check";
 import type { AskContext, Lang, Parsed } from "./ask-parse";
 
 // Lets Ask use Google Gemini, when the server owner turns it on, for the two
@@ -109,11 +109,19 @@ export async function aiRead(
   return raw === null ? null : checkRead(raw, o);
 }
 
-/** Rewords an answer. Sends the question and the answer's title and lines, not the rows. */
-export async function aiWord(s: AiSettings, o: { question: string; today: string; title: string; lines: string[]; lang: Lang }): Promise<string[] | null> {
+/** Rewords an answer into a reply. Sends the question and the answer's title, lines and detail rows. */
+export async function aiWord(
+  s: AiSettings,
+  o: { question: string; today: string; title: string; lines: string[]; rows: WordRow[]; lang: Lang },
+): Promise<string[] | null> {
   const raw = await callJson(s, o.today.slice(0, 7), wordInstructions(o.lang), wordInput(o), WORD_SCHEMA, 2048);
   if (raw === null) return null;
-  return checkWording(raw, { source: [o.question, o.title, ...o.lines], lang: o.lang, maxLines: Math.max(o.lines.length, 4) });
+  const checked = checkWording(raw, { source: wordSource(o), lang: o.lang, maxLines: 3 });
+  if ("reason" in checked) {
+    console.warn(`Ask: Gemini wording not used (${checked.reason}); showed the plain answer.`);
+    return null;
+  }
+  return checked.lines;
 }
 
 /** This month's calls, for the Settings page. */
