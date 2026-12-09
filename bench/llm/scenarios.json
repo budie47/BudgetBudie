@@ -1,0 +1,122 @@
+[
+  {
+    "id": "yes_now",
+    "question": "Can I afford a RM 1,200 phone?",
+    "facts": {
+      "verdict": "yes, buy now",
+      "item": "phone",
+      "price": "RM 1,200.00",
+      "free_to_spend_now": "RM 2,340.50",
+      "left_after_buying": "RM 1,140.50",
+      "next_payday": "28 December 2026",
+      "days_to_payday": 19
+    },
+    "plain": "Yes, you can buy it now. You have RM 2,340.50 free to spend before payday on 28 December 2026, and RM 1,140.50 would be left after buying it."
+  },
+  {
+    "id": "save_by_date",
+    "question": "How much should I save each month to get a RM8000 car downpayment by June?",
+    "facts": {
+      "verdict": "yes, if you save by the date",
+      "item": "car downpayment",
+      "price": "RM 8,000.00",
+      "by_date": "30 June 2027",
+      "save_per_payday": "RM 1,334.00",
+      "paydays_left": 6,
+      "free_each_month": "RM 1,650.00"
+    },
+    "plain": "Yes, if you put aside RM 1,334.00 on each of your next 6 paydays, you will have RM 8,000.00 by 30 June 2027. You have RM 1,650.00 free each month, so this fits."
+  },
+  {
+    "id": "short_by_date",
+    "question": "Can afford tak iPhone 17 RM5.5k this month?",
+    "facts": {
+      "verdict": "not by that date",
+      "item": "iPhone 17",
+      "price": "RM 5,500.00",
+      "by_date": "31 December 2026",
+      "free_to_spend_now": "RM 900.00",
+      "still_needed": "RM 4,600.00",
+      "earliest_month": "March 2027",
+      "earliest_in_months": 4,
+      "cut_ideas": [
+        {
+          "category": "Food & drinks",
+          "cut_per_month": "RM 120.00"
+        },
+        {
+          "category": "Shopping",
+          "cut_per_month": "RM 80.00"
+        }
+      ]
+    },
+    "plain": "Not by 31 December 2026. You have RM 900.00 free to spend now and would still need RM 4,600.00. Putting all your free money towards it, the earliest is March 2027, in 4 months. Cutting Food & drinks by RM 120.00 and Shopping by RM 80.00 a month would help."
+  },
+  {
+    "id": "save_up",
+    "question": "Boleh ke saya beli peti sejuk baru RM2,800?",
+    "facts": {
+      "verdict": "save up first",
+      "item": "new fridge",
+      "price": "RM 2,800.00",
+      "free_to_spend_now": "RM 310.00",
+      "save_per_month": "RM 650.00",
+      "months_to_save": 4,
+      "ready_month": "April 2027"
+    },
+    "plain": "Save up first. You have RM 310.00 free to spend now. Saving RM 650.00 a month, you could buy it in 4 months, in April 2027."
+  },
+  {
+    "id": "priorities",
+    "question": "What should I pay off first?",
+    "facts": {
+      "steps_in_order": [
+        {
+          "step": "Starter emergency fund",
+          "saved": "RM 2,100.00",
+          "target": "RM 4,800.00",
+          "still_needed": "RM 2,700.00"
+        },
+        {
+          "step": "Pay off credit card",
+          "name": "Maybank Visa",
+          "owed": "RM 1,820.00",
+          "interest_rate": "15%"
+        },
+        {
+          "step": "Full emergency fund",
+          "target": "RM 14,400.00",
+          "months_of_essentials": 3
+        }
+      ]
+    },
+    "plain": "First, build your starter emergency fund: RM 2,100.00 saved of RM 4,800.00, with RM 2,700.00 still needed. Next, pay off Maybank Visa (RM 1,820.00 owed at 15%). Then grow the full emergency fund to RM 14,400.00, which is 3 months of essentials."
+  },
+  {
+    "id": "spending",
+    "question": "Ke mana duit saya habis bulan lepas?",
+    "facts": {
+      "month": "November 2026",
+      "spent": "RM 3,120.40",
+      "typical_month": "RM 2,650.00",
+      "biggest_categories": [
+        {
+          "category": "Food & drinks",
+          "spent": "RM 980.00",
+          "typical": "RM 700.00"
+        },
+        {
+          "category": "Shopping",
+          "spent": "RM 640.00",
+          "typical": "RM 300.00"
+        },
+        {
+          "category": "Petrol & toll",
+          "spent": "RM 420.00",
+          "typical": "RM 410.00"
+        }
+      ]
+    },
+    "plain": "In November 2026 you spent RM 3,120.40, compared with a typical month of RM 2,650.00. The biggest were Food & drinks at RM 980.00 (usually RM 700.00), Shopping at RM 640.00 (usually RM 300.00) and Petrol & toll at RM 420.00 (usually RM 410.00)."
+  }
+]
