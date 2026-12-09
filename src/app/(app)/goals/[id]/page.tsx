@@ -115,6 +115,7 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
               accountId: g.accountId,
               color: g.color,
               shared: g.visibility === "household",
+              emergencyFund: g.isEmergencyFund,
             }}
           />
           <form action={setGoalArchived} className="mt-8 flex flex-col gap-3 border-t border-line pt-6">

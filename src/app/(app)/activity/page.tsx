@@ -32,6 +32,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const tripId = isUuid(params.trip) ? params.trip : undefined;
   const accountId = isUuid(params.account) ? params.account : undefined;
   const categoryId = isUuid(params.category) ? params.category : undefined;
+  const uncategorised = params.category === "none";
   const paidBy = isUuid(params.person) ? params.person : undefined;
   // "all" shows every month; otherwise default to the current month.
   const allTime = params.month === "all";
@@ -40,7 +41,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const limit = Math.min(Math.max(Number(params.limit) || 50, 50), 1000);
 
   const [{ rows, hasMore }, accountRows, categoryRows, members, totals] = await Promise.all([
-    getActivity(household.id, user.id, { q, type, accountId, categoryId, paidBy, tripId, start: range?.start, end: range?.end }, limit),
+    getActivity(household.id, user.id, { q, type, accountId, categoryId, uncategorised, paidBy, tripId, start: range?.start, end: range?.end }, limit),
     getAccountsWithBalances(household.id, user.id, true),
     getCategories(household.id, true),
     getMembers(household.id, true),
@@ -54,7 +55,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       q: q || undefined,
       type,
       account: accountId,
-      category: categoryId,
+      category: uncategorised ? "none" : categoryId,
       person: paidBy,
       trip: tripId,
       month: allTime ? "all" : month,
@@ -63,7 +64,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     for (const [k, v] of Object.entries(merged)) if (v) sp.set(k, v);
     return `/activity?${sp.toString()}`;
   };
-  const filtered = !!(q || type || accountId || categoryId || paidBy || tripId);
+  const filtered = !!(q || type || accountId || categoryId || uncategorised || paidBy || tripId);
 
   return (
     <>
@@ -145,8 +146,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           <label className="sr-only" htmlFor="f-category">
             Category
           </label>
-          <select id="f-category" name="category" defaultValue={categoryId ?? ""} className="input px-2.5 text-sm">
+          <select id="f-category" name="category" defaultValue={uncategorised ? "none" : (categoryId ?? "")} className="input px-2.5 text-sm">
             <option value="">All categories</option>
+            <option value="none">No category</option>
             {categoryRows.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}

@@ -58,6 +58,7 @@ export async function completeSetup(_prev: FormState, formData: FormData): Promi
         householdId: household.id,
         name: c.name,
         color: c.color,
+        essential: c.essential ?? false,
         kind: "expense" as const,
         sortOrder: i,
       })),

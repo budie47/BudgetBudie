@@ -1,13 +1,15 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, CalendarClock, Plane, Plus, ScanLine } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, Plane, Plus, ScanLine, Tags } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/db";
 import { receipts } from "@/db/schema";
+import { PrioritiesCard } from "@/components/advice";
 import { Avatar } from "@/components/avatar";
 import { BudgetRow } from "@/components/budget-row";
 import { PageHeader } from "@/components/page-header";
 import { GroupedTransactions } from "@/components/transaction-list";
+import { countUncategorised, getAdvice } from "@/lib/advisor";
 import { canWrite, requireUser } from "@/lib/auth";
 import { getBudgetStatuses } from "@/lib/budgets";
 import { getDebts, dueSoon } from "@/lib/debts";
@@ -52,6 +54,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const billsDue = bills.filter((b) => b.active && !b.autoAdd && b.ownerId === user.id && b.dueIn <= 7);
   const coveredDebts = new Set(bills.filter((b) => b.active && b.type === "transfer" && b.toAccountId).map((b) => b.toAccountId));
   const reminders = dueSoon(debts).filter((d) => !coveredDebts.has(d.id));
+  const [advice, uncategorised] = await Promise.all([
+    getAdvice({ user, household, today }, { accounts: accountRows, bills, debts }),
+    countUncategorised(household.id, user.id, today),
+  ]);
   const tripSpent = trip ? sumAmounts((await getTripBreakdown(trip.id)).byCategory.map((c) => c.total)) : null;
   const toReview = receiptCounts.filter((c) => c.status === "ready" || c.status === "failed").reduce((a, c) => a + c.n, 0);
   const reading = receiptCounts.filter((c) => c.status === "queued" || c.status === "reading").reduce((a, c) => a + c.n, 0);
@@ -119,6 +125,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {reading ? `${reading} being read` : ""}
           </span>
           <span>Review ›</span>
+        </Link>
+      ) : null}
+
+      {uncategorised ? (
+        <Link
+          href="/activity?category=none&month=all"
+          className="mb-5 flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-sm font-semibold transition hover:brightness-95"
+        >
+          <Tags size={18} aria-hidden="true" />
+          <span className="flex-1">
+            {uncategorised} {uncategorised === 1 ? "expense needs" : "expenses need"} a category (last 30 days). Categories make the advice
+            more accurate.
+          </span>
+          <span className="text-accent">Sort ›</span>
         </Link>
       ) : null}
 
@@ -290,6 +310,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </p>
         ) : null}
       </section>
+
+      <PrioritiesCard steps={advice.priorities} snapshot={advice.snapshot} currency={cur} hideSavings={hideSavings} />
 
       {budgetRows.length ? (
         <section className="mb-5" aria-labelledby="budgets-heading">

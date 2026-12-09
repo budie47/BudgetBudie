@@ -31,7 +31,7 @@ export default async function CategoriesPage() {
               <ul className="card divide-y divide-line">
                 {g.items.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-                    <form action={updateCategory} className="flex min-w-0 flex-1 items-center gap-2">
+                    <form action={updateCategory} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                       <input type="hidden" name="id" value={c.id} />
                       <label className="sr-only" htmlFor={`color-${c.id}`}>
                         Colour for {c.name}
@@ -57,9 +57,15 @@ export default async function CategoriesPage() {
                         name="name"
                         defaultValue={c.name}
                         maxLength={40}
-                        className="input min-w-0 flex-1 py-2"
+                        className="input min-w-40 flex-1 py-2"
                         required
                       />
+                      {c.kind === "expense" ? (
+                        <label className="flex shrink-0 items-center gap-1.5 text-sm">
+                          <input type="checkbox" name="essential" defaultChecked={c.essential} className="size-4 accent-[var(--accent)]" />
+                          Essential
+                        </label>
+                      ) : null}
                       <SubmitButton className="btn-ghost px-3 py-2">Save</SubmitButton>
                     </form>
                     <form action={setCategoryArchived}>
@@ -73,6 +79,11 @@ export default async function CategoriesPage() {
             </section>
           ) : null,
         )}
+        <p className="px-1 text-sm text-muted">
+          <b className="text-ink">Essential</b> categories are spending you can&apos;t easily cut, like groceries,
+          utilities and school fees. They size your emergency fund, and only the other categories are suggested when
+          looking for savings. Press Save after changing it.
+        </p>
         <p className="px-1 text-sm text-muted">
           Archiving hides a category from new entries. Past entries keep it, so your history stays accurate.
         </p>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { toFixed2 } from "./money";
@@ -227,6 +227,8 @@ export type ActivityFilters = {
   tripId?: string;
   goalId?: string;
   categoryId?: string;
+  /** Expenses with no category. */
+  uncategorised?: boolean;
   paidBy?: string;
   start?: string;
   end?: string;
@@ -273,6 +275,7 @@ export async function getActivity(householdId: string, userId: string, filters: 
   if (filters.tripId) conditions.push(eq(transactions.tripId, filters.tripId));
   if (filters.goalId) conditions.push(eq(transactions.goalId, filters.goalId));
   if (filters.categoryId) conditions.push(eq(transactions.categoryId, filters.categoryId));
+  if (filters.uncategorised) conditions.push(eq(transactions.type, "expense"), isNull(transactions.categoryId));
   if (filters.paidBy) conditions.push(eq(transactions.paidBy, filters.paidBy));
   if (filters.start) conditions.push(gte(transactions.occurredOn, filters.start));
   if (filters.end) conditions.push(lte(transactions.occurredOn, filters.end));

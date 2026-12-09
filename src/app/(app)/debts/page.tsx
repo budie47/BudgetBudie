@@ -25,6 +25,8 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const paidCount = due.filter((d) => d.months.at(-1)!.status === "paid").length;
   const loans = debts.filter((d) => d.type === "loan");
   const cards = debts.filter((d) => d.type === "credit_card");
+  // Interest decides which card to clear first in the priority list.
+  const noRate = debts.filter((d) => Number(d.owed) > 0 && d.interestRate === null);
 
   return (
     <>
@@ -65,6 +67,26 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
               Balances go down as you record payments. A month counts as paid once its payments reach the monthly instalment or minimum payment.
             </p>
           </div>
+          {noRate.length ? (
+            <div className="mb-5 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
+              <p className="font-semibold">Add the interest rate for {noRate.map((d) => d.name).join(", ")}</p>
+              <p>
+                It decides which debt to clear first in your priorities. Use 0 if the balance already includes the
+                interest, as with most car loans.
+              </p>
+              {writer ? (
+                <ul className="mt-1 flex flex-wrap gap-x-4">
+                  {noRate.map((d) => (
+                    <li key={d.id}>
+                      <Link href={`/accounts/${d.id}`} className="font-semibold underline">
+                        Edit {d.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
           {[
             ["Loans", loans],
             ["Credit cards", cards],

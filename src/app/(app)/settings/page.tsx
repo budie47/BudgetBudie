@@ -56,7 +56,7 @@ export default async function SettingsPage() {
         <Link href="/settings/categories" className="card flex items-center justify-between p-5 transition hover:bg-surface-2">
           <span>
             <span className="block text-lg font-bold">Categories</span>
-            <span className="block text-sm text-muted">Rename, recolour, add or archive</span>
+            <span className="block text-sm text-muted">Rename, recolour, mark essentials, add or archive</span>
           </span>
           <ChevronRight className="text-muted" aria-hidden="true" />
         </Link>
@@ -102,7 +102,12 @@ export default async function SettingsPage() {
         </Section>
 
         <Section title="Household">
-          <HouseholdForm name={household.name} canEdit={user.role === "owner"} />
+          <HouseholdForm
+            name={household.name}
+            payday={household.payday}
+            emergencyMonths={household.emergencyMonths}
+            canEdit={user.role === "owner"}
+          />
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-muted">Main currency</dt>

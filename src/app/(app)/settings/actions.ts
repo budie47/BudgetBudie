@@ -18,9 +18,14 @@ export async function updateHousehold(_prev: FormState, formData: FormData): Pro
   if (user.role !== "owner") return { error: "Only the household owner can change this." };
   const name = String(formData.get("name") ?? "").trim();
   if (!name || name.length > 80) return { error: "Enter a household name under 80 characters." };
-  await db.update(households).set({ name }).where(eq(households.id, household.id));
+  const paydayText = String(formData.get("payday") ?? "");
+  const payday = paydayText ? Number(paydayText) : null;
+  if (payday !== null && !(Number.isInteger(payday) && payday >= 1 && payday <= 31)) return { error: "Choose a payday from the list." };
+  const emergencyMonths = Number(formData.get("emergencyMonths") ?? household.emergencyMonths);
+  if (!Number.isInteger(emergencyMonths) || emergencyMonths < 1 || emergencyMonths > 12) return { error: "Choose an emergency fund size from the list." };
+  await db.update(households).set({ name, payday, emergencyMonths }).where(eq(households.id, household.id));
   revalidatePath("/", "layout");
-  return { ok: "Household name saved." };
+  return { ok: "Household settings saved." };
 }
 
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -67,6 +72,7 @@ export async function createCategory(_prev: FormState, formData: FormData): Prom
     name,
     kind,
     color: parseColor(formData.get("color")),
+    essential: kind === "expense" && formData.get("essential") === "on",
     sortOrder: 1000,
   });
   revalidatePath("/", "layout");
@@ -81,7 +87,7 @@ export async function updateCategory(formData: FormData) {
   if (!isUuid(id) || !name || name.length > 40) return;
   await db
     .update(categories)
-    .set({ name, color: parseColor(formData.get("color")) })
+    .set({ name, color: parseColor(formData.get("color")), essential: formData.get("essential") === "on" })
     .where(and(eq(categories.id, id), eq(categories.householdId, household.id)));
   revalidatePath("/", "layout");
 }

@@ -112,6 +112,12 @@ export default async function RecurringPage({ searchParams }: { searchParams: Pr
           ))}
         </dl>
       ) : null}
+
+      <p className="mt-5 px-1 text-sm text-muted">
+        <b className="text-ink">Tip:</b> add yearly costs too, such as road tax, car insurance, school fees or Raya, as
+        bills that repeat every year. Your priorities and &ldquo;Can I afford it?&rdquo; then set aside a twelfth of
+        each one every month, so they don&apos;t come as a surprise.
+      </p>
     </>
   );
 }

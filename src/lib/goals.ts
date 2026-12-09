@@ -13,6 +13,7 @@ export type GoalStatus = {
   ownerId: string;
   ownerName: string;
   visibility: Visibility;
+  isEmergencyFund: boolean;
   archived: boolean;
   accountId: string;
   accountName: string;
@@ -49,6 +50,7 @@ export async function getGoals(householdId: string, userId: string, today: strin
       ownerId: goals.ownerId,
       ownerName: users.name,
       visibility: goals.visibility,
+      isEmergencyFund: goals.isEmergencyFund,
       archived: goals.archived,
       accountId: goals.accountId,
       accountName: sql<string>`case when ${accounts.ownerId} = ${userId} or ${accounts.visibility} = 'household' then ${accounts.name} else 'a private account' end`,

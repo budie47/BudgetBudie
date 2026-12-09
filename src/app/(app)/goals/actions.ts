@@ -41,8 +41,16 @@ async function parseGoalForm({ user, household }: CurrentUser, formData: FormDat
       accountId,
       color: CATEGORY_COLORS.includes(color) ? color : CATEGORY_COLORS[0],
       visibility: (formData.get("share") === "on" ? "household" : "private") as "household" | "private",
+      isEmergencyFund: formData.get("emergencyFund") === "on",
     },
   };
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Each person has at most one emergency fund: marking a new one unmarks the old. */
+async function clearEmergencyFund(tx: Tx, ownerId: string) {
+  await tx.update(goals).set({ isEmergencyFund: false }).where(and(eq(goals.ownerId, ownerId), eq(goals.isEmergencyFund, true)));
 }
 
 export async function createGoal(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -50,10 +58,14 @@ export async function createGoal(_prev: FormState, formData: FormData): Promise<
   if (current.user.role === "viewer") return { error: "Viewers can't add goals." };
   const { fieldErrors, values } = await parseGoalForm(current, formData);
   if (Object.keys(fieldErrors).length) return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
-  const [goal] = await db
-    .insert(goals)
-    .values({ ...values, householdId: current.household.id, ownerId: current.user.id })
-    .returning({ id: goals.id });
+  const goal = await db.transaction(async (tx) => {
+    if (values.isEmergencyFund) await clearEmergencyFund(tx, current.user.id);
+    const [row] = await tx
+      .insert(goals)
+      .values({ ...values, householdId: current.household.id, ownerId: current.user.id })
+      .returning({ id: goals.id });
+    return row;
+  });
   revalidatePath("/", "layout");
   redirect(`/goals/${goal.id}`);
 }
@@ -77,7 +89,10 @@ export async function updateGoal(_prev: FormState, formData: FormData): Promise<
     fieldErrors.accountId = "Money has already moved for this goal, so its account can't change.";
   }
   if (Object.keys(fieldErrors).length) return { error: "Check the highlighted fields.", fieldErrors, values: echoValues(formData) };
-  await db.update(goals).set(values).where(eq(goals.id, goal.id));
+  await db.transaction(async (tx) => {
+    if (values.isEmergencyFund) await clearEmergencyFund(tx, current.user.id);
+    await tx.update(goals).set(values).where(eq(goals.id, goal.id));
+  });
   revalidatePath("/", "layout");
   redirect(`/goals/${goal.id}?saved=1`);
 }

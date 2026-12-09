@@ -1,21 +1,22 @@
 // Starter categories created for a new household. Everything here can be
 // renamed, recoloured or archived later in Settings.
 
-export const STARTER_EXPENSE_CATEGORIES: { name: string; color: string }[] = [
-  { name: "Groceries", color: "#2E9E6A" },
+// `essential` marks spending that is hard to cut; it sizes the emergency fund.
+export const STARTER_EXPENSE_CATEGORIES: { name: string; color: string; essential?: boolean }[] = [
+  { name: "Groceries", color: "#2E9E6A", essential: true },
   { name: "Dining out", color: "#D9822B" },
-  { name: "Petrol & toll", color: "#3B7DD8" },
-  { name: "Public transport & e-hailing", color: "#5B8DEF" },
-  { name: "Bills & utilities", color: "#7A5AE0" },
-  { name: "Phone & internet", color: "#9B6BD6" },
-  { name: "Home", color: "#B07D4F" },
+  { name: "Petrol & toll", color: "#3B7DD8", essential: true },
+  { name: "Public transport & e-hailing", color: "#5B8DEF", essential: true },
+  { name: "Bills & utilities", color: "#7A5AE0", essential: true },
+  { name: "Phone & internet", color: "#9B6BD6", essential: true },
+  { name: "Home", color: "#B07D4F", essential: true },
   { name: "Shopping", color: "#D6457A" },
-  { name: "Health", color: "#D64545" },
-  { name: "Family & kids", color: "#E0A526" },
-  { name: "Education", color: "#2F8F9D" },
+  { name: "Health", color: "#D64545", essential: true },
+  { name: "Family & kids", color: "#E0A526", essential: true },
+  { name: "Education", color: "#2F8F9D", essential: true },
   { name: "Entertainment", color: "#C25FC2" },
   { name: "Travel", color: "#1F9BB8" },
-  { name: "Insurance", color: "#5C6F8A" },
+  { name: "Insurance", color: "#5C6F8A", essential: true },
   { name: "Zakat & donations", color: "#3F9E8F" },
   { name: "Personal care", color: "#E06C9F" },
   { name: "Gifts", color: "#E5734A" },

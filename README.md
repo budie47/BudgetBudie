@@ -27,6 +27,8 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Reports: month by month income and spending, where the money went compared with last month, net worth over time, most-bought items and top shops
 - CSV export of everything you can see, and CSV import of bank statements with a preview, duplicate check and category suggestions
 - Installs to your phone's home screen and opens like an app, over Tailscale's HTTPS address
+- "Can I afford it?": type a price and an optional date to see if you can buy it now, when, and how much to save each month, worked out exactly from your own income, spending, bills, debts and goals
+- Priorities on Home: what to do with spare money, in order (overdue payments, emergency fund, credit cards, goals)
 - Ask Claude about your budget: a read-only MCP server built in, with personal access tokens that see only what you can see
 - Nightly database backups to any folder or network share, with a restore command
 - Works on phones, tablets and desktops, in light and dark mode
@@ -142,6 +144,28 @@ Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is ne
 - **Export** from **Settings → Import and export**, or the CSV button on Reports. The file opens in Excel or Google Sheets.
 - **Import** a CSV from your bank's website, a spreadsheet, or a BudgetBudie export. BudgetBudie guesses the columns (date, description, debit and credit, or one amount column), shows a preview with any problems, skips entries you already have, and suggests categories from the shop names. Nothing is saved until you confirm.
 
+## Can I afford it? and your priorities
+
+**Can I afford it?** (from the Priorities card on Home) answers "can I buy this, and when?". Type the price and, if you like, the date you want it by. It tells you whether you can pay now from everyday money, whether savings can cover it without touching your emergency fund, or how much to put aside from each salary and the month you'll have it. If it doesn't fit, it suggests a few optional categories to trim. **Make this a savings goal** opens a goal form already filled in.
+
+Everything is plain arithmetic on your own data, done on your server, with no AI involved, and **How this is worked out** shows every figure:
+
+- **A typical month:** your income and spending over the last 6 full months, ignoring the highest and lowest. Yearly bills are spread over 12 months. Until there are 3 full months of entries, it uses your repeating bills plus your day-to-day spending so far, so set up your salary and fixed bills under **Plan → Bills**.
+- **Free each month:** income minus spending, loan instalments and regular transfers into savings.
+- **Free to spend now:** bank, cash and e-wallet balances, minus the bills and payments due before payday and your usual day-to-day spending until then.
+
+**Your priorities** (on Home) list where spare money should go, always in this order: overdue payments, a starter emergency fund of one month of essentials, credit card balances (highest interest first), the full emergency fund, goals behind schedule, then everything else.
+
+To make the advice accurate:
+
+- Tick **Essential** on categories you can't easily cut (**Settings → Categories**). Groceries, utilities, transport, health, school and insurance start ticked.
+- Set your **payday** and **emergency fund size** under **Settings → Household**. Without a payday, the day your repeating salary arrives is used.
+- Tick **This is my emergency fund** on a savings goal.
+- Add the interest rate to credit cards and loans, and add yearly costs like road tax or insurance as yearly bills.
+- Give uncategorised spending a category. Home shows how many need one.
+
+It respects privacy like the rest of the app: family members' private accounts aren't counted, and if you hide savings, they're left out of the answer. It helps with budgeting, saving and debt, not investments.
+
 ## Ask Claude about your budget (MCP)
 
 BudgetBudie has a built-in [MCP](https://modelcontextprotocol.io) server, so Claude Code (or another assistant that supports MCP over HTTP) can read your data and answer questions like "how much did we spend on groceries last month?" or "which debts are unpaid this month?".
@@ -155,7 +179,7 @@ BudgetBudie has a built-in [MCP](https://modelcontextprotocol.io) server, so Cla
 
 3. Start a new Claude Code session and ask away.
 
-It's **read-only** and acts as you: family members' private accounts stay private, and if you hide savings, they stay hidden. Tools cover the overview, accounts, transaction search, month summaries with budgets, debts, goals, bills, trips, trends and top shops. Revoke a token from the same page; changing your password, or an owner resetting it, revokes them all.
+It's **read-only** and acts as you: family members' private accounts stay private, and if you hide savings, they stay hidden. Tools cover the overview, accounts, transaction search, month summaries with budgets, debts, goals, bills, trips, trends and top shops, plus **check_affordability** and **get_priorities**, which give Claude the same exact numbers as the app. Revoke a token from the same page; changing your password, or an owner resetting it, revokes them all.
 
 What Claude reads becomes part of your conversation with it, like anything you paste in. The server needs to be reachable from the computer running the assistant (home network or Tailscale), so claude.ai on the web or phone can't use it unless BudgetBudie is on the public internet, which isn't recommended.
 

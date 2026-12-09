@@ -13,6 +13,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -38,8 +39,16 @@ export const households = pgTable("households", {
   name: text("name").notNull(),
   baseCurrency: varchar("base_currency", { length: 3 }).notNull().default("MYR"),
   timezone: text("timezone").notNull().default("Asia/Kuala_Lumpur"),
+  // Day of the month the main salary arrives, 1 to 31 (31 means the last
+  // day). When empty, the advice uses the day of the biggest repeating income.
+  payday: smallint("payday"),
+  // How many months of essential costs the emergency fund should cover.
+  emergencyMonths: smallint("emergency_months").notNull().default(3),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  check("households_payday_range", sql`${t.payday} between 1 and 31`),
+  check("households_emergency_months_range", sql`${t.emergencyMonths} between 1 and 12`),
+]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -161,6 +170,9 @@ export const categories = pgTable(
     kind: categoryKind("kind").notNull(),
     color: varchar("color", { length: 7 }).notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    // Spending you can't easily cut, such as groceries, utilities and school
+    // fees. Sizes the emergency fund; only other categories are suggested as cuts.
+    essential: boolean("essential").notNull().default(false),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -190,10 +202,16 @@ export const goals = pgTable(
       .references(() => accounts.id),
     color: varchar("color", { length: 7 }).notNull(),
     visibility: visibility("visibility").notNull().default("private"),
+    // The safety net the advice checks first. Each person can mark one goal.
+    isEmergencyFund: boolean("is_emergency_fund").notNull().default(false),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("goals_target_positive", sql`${t.targetAmount} > 0`), index("goals_household_idx").on(t.householdId)],
+  (t) => [
+    check("goals_target_positive", sql`${t.targetAmount} > 0`),
+    index("goals_household_idx").on(t.householdId),
+    uniqueIndex("goals_one_emergency_fund_idx").on(t.ownerId).where(sql`${t.isEmergencyFund}`),
+  ],
 );
 
 export const trips = pgTable(

@@ -1,18 +1,20 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS deps
+# Alpine is pinned: the backup tools need the PostgreSQL 16 client, which
+# newer Alpine releases no longer ship. Move up together with the database.
+FROM node:22-alpine3.24 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:22-alpine AS build
+FROM node:22-alpine3.24 AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:22-alpine3.24 AS runner
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

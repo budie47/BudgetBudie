@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (9 December 2026)
+
+- **Can I afford it?** Type a price and an optional date. BudgetBudie says whether you can buy it now, whether savings can cover it and still leave your emergency fund intact, or how much to save from each salary and the month you'll have it. It suggests cuts from optional categories when it doesn't fit, and **Make this a savings goal** fills in a new goal. The figures behind every answer are shown.
+- **Your priorities** on Home: overdue payments, a starter emergency fund, credit card balances (highest interest first), the full emergency fund, goals behind schedule, then everything else.
+- Works from the start: with under 3 full months of entries, it uses your repeating bills plus your day-to-day spending so far.
+- Categories can be marked **Essential**. Starter categories like groceries, utilities and insurance are ticked for you.
+- **Settings → Household** has a payday and an emergency fund size (3 to 12 months of essentials).
+- A savings goal can be marked as your **emergency fund**.
+- Home shows how many recent expenses need a category, and Activity can filter to **No category**.
+- Debts without an interest rate get a reminder, and Bills suggests adding yearly costs.
+- Two new MCP tools, `check_affordability` and `get_priorities`, give Claude the same exact numbers as the app.
+
 ## 1.3.0 (4 December 2026)
 
 - Ask Claude about your budget: a built-in, read-only MCP server at `/api/mcp`. Create a personal access token under **Settings → Claude access** and connect Claude Code with one command.

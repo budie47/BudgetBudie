@@ -44,6 +44,9 @@ export function GoalCard({ g, today, href }: { g: GoalStatus; today: string; hre
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
           <span className="truncate font-semibold">{g.name}</span>
+          {g.isEmergencyFund ? (
+            <span className="shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-xs font-bold text-info">Emergency fund</span>
+          ) : null}
         </span>
         {status ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${status.className}`}>{status.label}</span> : null}
       </div>

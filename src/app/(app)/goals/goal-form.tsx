@@ -14,6 +14,7 @@ export type GoalFormValues = {
   accountId: string;
   color: string;
   shared: boolean;
+  emergencyFund: boolean;
 };
 
 export function GoalForm({
@@ -124,6 +125,20 @@ export function GoalForm({
           ))}
         </div>
       </fieldset>
+      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/50 px-3.5 py-3">
+        <input
+          type="checkbox"
+          name="emergencyFund"
+          defaultChecked={state?.values ? state.values.emergencyFund === "on" : initial.emergencyFund}
+          className="mt-0.5 size-4 accent-[var(--accent)]"
+        />
+        <span className="text-sm">
+          <span className="block font-semibold">This is my emergency fund</span>
+          <span className="text-muted">
+            Money kept for job loss, illness or urgent repairs. Your priorities check it first. You can mark one goal.
+          </span>
+        </span>
+      </label>
       {hasFamily ? (
         <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/50 px-3.5 py-3">
           <input

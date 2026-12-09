@@ -1,12 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import type { Household, User } from "@/db/schema";
+import { getAdvice } from "../advisor";
+import { checkAffordability, type Snapshot } from "../advisor-math";
 import { getBudgetStatuses } from "../budgets";
 import { isValidDate, isValidMonth, monthRange, shiftMonth } from "../dates";
 import { dueSoon, getDebts, type DebtStatus } from "../debts";
 import { accountTypeLabel, debtKindLabel, isSavingsType } from "../defaults";
 import { getGoals } from "../goals";
-import { subtractAmounts, sumAmounts } from "../money";
+import { parseAmount, subtractAmounts, sumAmounts } from "../money";
 import { getNetWorth } from "../net-worth";
 import { getActivity, getAccountsWithBalances, getCategories, getMembers, getMonthTotals, type AccountWithBalance } from "../queries";
 import { getBills, monthlyTotal } from "../recurring";
@@ -106,6 +108,47 @@ function debt(d: DebtStatus) {
     months: d.months.filter((m) => m.status).map((m) => ({ month: m.month, status: m.status, paid: m.paid, owed_after: m.owedAtEnd })),
     owner: d.ownerName,
     shared: d.visibility === "household",
+  });
+}
+
+
+const r2 = (n: number | null | undefined) => (n === null || n === undefined ? undefined : (Math.round(n * 100) / 100).toFixed(2));
+
+/** The typical month behind the advice, in the base currency. */
+function snapshotOut(s: Snapshot, hideSavings: boolean) {
+  return compact({
+    based_on:
+      s.basis === "history"
+        ? `the last ${s.monthsOfHistory} full months`
+        : s.basis === "recent"
+          ? `repeating bills plus day-to-day spending over the last ${s.observedDays} days (under 3 full months of entries, so rough)`
+          : s.basis === "bills"
+            ? "repeating bills and income only (too few entries; day-to-day spending not counted)"
+            : "nothing yet",
+    typical_month: {
+      income: r2(s.income),
+      spending_with_yearly_bills_spread: r2(s.spending),
+      loan_instalments: r2(s.loanPayments),
+      regular_saving: r2(s.regularSaving),
+      free_each_month: r2(s.free),
+    },
+    essentials_per_month: r2(s.essentials),
+    next_payday: s.payday.next,
+    payday_source: s.payday.source,
+    until_payday: {
+      everyday_money: r2(s.everyday),
+      due_before_payday: r2(s.dueBeforePayday),
+      day_to_day_spending_until_payday: r2(s.livingToPayday),
+      free_to_spend_now: r2(s.availableNow),
+    },
+    savings: hideSavings ? HIDDEN : r2(s.savings),
+    emergency_fund: {
+      saved: s.emergency.source === "savings" && hideSavings ? HIDDEN : r2(s.emergency.saved),
+      counted_from: s.emergency.source === "goal" ? `goal: ${s.emergency.name}` : s.emergency.source === "savings" ? "savings accounts" : "not set up",
+      starter_target_one_month: r2(s.emergency.starterTarget),
+      full_target: r2(s.emergency.fullTarget),
+      months: s.emergency.months,
+    },
   });
 }
 
@@ -498,8 +541,82 @@ export const TOOLS: ToolDef[] = [
       };
     },
   }),
+
+  defineTool({
+    name: "check_affordability",
+    title: "Can I afford it?",
+    description:
+      "Works out exactly whether a purchase is affordable now, by a date, or after saving up, the same way the app's Can I afford it? page does. Use this instead of doing the maths yourself. Returns a verdict (yes_now, yes_savings, save_by_date, short_by_date, save_up, not_realistic, no_data), the amount per month and the month it can be bought, suggested cuts from optional categories, and the figures used. Amounts are in the base currency.",
+    input: z.object({
+      price: z.string().max(20).describe("Price in the base currency, e.g. \"3500\""),
+      by_date: date.optional().describe("Optional date to buy it by, YYYY-MM-DD"),
+    }),
+    run: async ({ price, by_date }, ctx) => {
+      const parsed = parseAmount(price);
+      if (!parsed.ok) throw new ToolInputError(`price: ${parsed.error}`);
+      if (by_date && by_date <= ctx.today) throw new ToolInputError("by_date must be after today.");
+      const advice = await getAdvice(ctx);
+      const r = checkAffordability(advice.snapshot, Number(parsed.value), by_date ?? null);
+      const steps = advice.priorities;
+      const first = (key: string) => steps.find((x) => x.key === key)?.status === "todo";
+      return compact({
+        base_currency: ctx.household.baseCurrency,
+        verdict: r.verdict,
+        price: r2(r.price),
+        by_date: r.byDate,
+        free_to_spend_now: r2(r.availableNow),
+        left_after_buying_now: r2(r.leftAfter),
+        still_needed: r2(r.need),
+        from_savings: r2(r.fromSavings),
+        savings_option:
+          r.savingsOption && !ctx.user.hideSavings
+            ? { from_savings: r2(r.savingsOption.fromSavings), savings_after: r2(r.savingsOption.savingsAfter), emergency_fund_target: r2(r.savingsOption.emergencyTarget), note: "would leave less than the emergency fund" }
+            : undefined,
+        save_per_month: r2(r.perMonth),
+        months: r.months,
+        ready_month: r.readyMonth,
+        paydays_left: r.paydaysLeft,
+        short_per_month: r2(r.extraPerMonth),
+        earliest_with_all_free_money: r.earliest ? { months: r.earliest.months, ready_month: r.earliest.readyMonth } : undefined,
+        suggested_cuts: r.cuts.length ? r.cuts.map((c) => ({ category: c.name, typical_per_month: r2(c.monthly), cut: r2(c.cut) })) : undefined,
+        with_cuts: r.withCuts
+          ? compact({ free_each_month: r2(r.withCuts.free), months: r.withCuts.months, ready_month: r.withCuts.readyMonth, reaches_date: r.withCuts.reachesDate })
+          : undefined,
+        comes_first: [first("overdue") && "overdue payments", first("starter_fund") && "starter emergency fund", first("cards") && "credit card balances"].filter(Boolean),
+        figures: snapshotOut(advice.snapshot, ctx.user.hideSavings),
+      });
+    },
+  }),
+
+  defineTool({
+    name: "get_priorities",
+    title: "Priorities",
+    description:
+      "Where spare money should go, in a fixed order: overdue payments, a starter emergency fund of one month of essentials, credit card balances (highest interest first), the full emergency fund, goals behind schedule, then everything else. Each step is done, todo or unknown, with amounts in the base currency. Also returns the typical month the advice is based on.",
+    input: z.object({}),
+    run: async (_, ctx) => {
+      const advice = await getAdvice(ctx);
+      const current = advice.priorities.find((x) => x.status !== "done")?.key;
+      return {
+        base_currency: ctx.household.baseCurrency,
+        current_step: current,
+        steps: advice.priorities.map((x, i) =>
+          compact({
+            order: i + 1,
+            step: x.key,
+            status: x.status,
+            still_to_go: r2(x.amount),
+            target: r2(x.target),
+            items: x.items.length ? x.items.map((it) => compact({ name: it.name, amount: r2(it.amount), currency: it.currency, note: it.note })) : undefined,
+          }),
+        ),
+        figures: snapshotOut(advice.snapshot, ctx.user.hideSavings),
+      };
+    },
+  }),
 ];
 
 export const INSTRUCTIONS = `BudgetBudie is a family's self-hosted budgeting app. These tools are read-only and act as one family member: they see only what that person can see in the app, and other people's private accounts are named "Private account".
 Call get_overview first for today's date, the base currency and the accounts. Amounts are decimal strings: an entry's amount is in its own currency, and totals are in the base currency unless a field says otherwise. Loan and credit card balances are negative.
-If savings are hidden for this person, respect that: don't estimate or reveal hidden balances.`;
+If savings are hidden for this person, respect that: don't estimate or reveal hidden balances.
+For "can I afford…" or "what should I pay first" questions, use check_affordability and get_priorities: they do the maths exactly. Help with budgeting, saving and debt only, not investment advice.`;
