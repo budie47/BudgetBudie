@@ -1,0 +1,591 @@
+{
+  "label": "qwen3.5-4b",
+  "model": "/models/Qwen3.5-4B-Q4_K_M.gguf",
+  "at": "2026-12-09T07:09:34.925Z",
+  "parse": [
+    {
+      "id": "en01",
+      "lang": "en",
+      "text": "Can I afford a new laptop for RM3,500?",
+      "got": {
+        "intent": "afford",
+        "item": "new laptop",
+        "amount": 3500,
+        "by": null
+      },
+      "problems": [],
+      "ms": 57236.636205
+    },
+    {
+      "id": "en02",
+      "lang": "en",
+      "text": "Can we buy a PS5 for RM2,399 by the end of the year?",
+      "got": {
+        "intent": "afford",
+        "item": "PS5",
+        "amount": 2399,
+        "by": "2026-12-31"
+      },
+      "problems": [],
+      "ms": 49520.250552
+    },
+    {
+      "id": "en03",
+      "lang": "en",
+      "text": "I want a RM 1.2k phone in March, possible?",
+      "got": {
+        "intent": "afford",
+        "item": "phone",
+        "amount": 1200,
+        "by": "2027-03-31"
+      },
+      "problems": [],
+      "ms": 48449.65146899999
+    },
+    {
+      "id": "en04",
+      "lang": "en",
+      "text": "How much should I save each month to get a RM8000 car downpayment by June?",
+      "got": {
+        "intent": "goals",
+        "item": "car downpayment",
+        "amount": 8000,
+        "by": "2027-06-30"
+      },
+      "problems": [
+        "intent goals ≠ afford"
+      ],
+      "ms": 50422.73894899999
+    },
+    {
+      "id": "en05",
+      "lang": "en",
+      "text": "What should I pay off first?",
+      "got": {
+        "intent": "priorities",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 33565.24911199999
+    },
+    {
+      "id": "en06",
+      "lang": "en",
+      "text": "Where did all my money go this month?",
+      "got": {
+        "intent": "spending",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 31781.855280000018
+    },
+    {
+      "id": "en07",
+      "lang": "en",
+      "text": "Am I on track with my savings goals?",
+      "got": {
+        "intent": "goals",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 32842.63547900005
+    },
+    {
+      "id": "en08",
+      "lang": "en",
+      "text": "How long until my car loan is paid off?",
+      "got": {
+        "intent": "debts",
+        "item": "car loan",
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 34888.009494
+    },
+    {
+      "id": "en09",
+      "lang": "en",
+      "text": "Should I put money in ASB or stocks?",
+      "got": {
+        "intent": "investment",
+        "item": "ASB vs stocks",
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 35454.64512100001
+    },
+    {
+      "id": "en10",
+      "lang": "en",
+      "text": "Is it ok to spend 450 on dinner for my wife's birthday next week?",
+      "got": {
+        "intent": "afford",
+        "item": "dinner for wife's birthday",
+        "amount": 450,
+        "by": "2026-12-31"
+      },
+      "problems": [],
+      "ms": 52260.769071999996
+    },
+    {
+      "id": "ms01",
+      "lang": "ms",
+      "text": "Boleh ke saya beli peti sejuk baru RM2,800?",
+      "got": {
+        "intent": "afford",
+        "item": "peti sejuk baru",
+        "amount": 2800,
+        "by": null
+      },
+      "problems": [],
+      "ms": 42031.06472200004
+    },
+    {
+      "id": "ms02",
+      "lang": "ms",
+      "text": "Mampu tak kami pergi bercuti ke Langkawi dengan bajet 3 ribu bulan depan?",
+      "got": {
+        "intent": "afford",
+        "item": "vacation to Langkawi",
+        "amount": 3000,
+        "by": "2027-01-31"
+      },
+      "problems": [],
+      "ms": 54269.85021099995
+    },
+    {
+      "id": "ms03",
+      "lang": "ms",
+      "text": "Berapa saya perlu simpan sebulan untuk beli motor RM 7,500 sebelum Raya?",
+      "got": {
+        "intent": "afford",
+        "item": "motor",
+        "amount": 7500,
+        "by": "2027-03-10"
+      },
+      "problems": [],
+      "ms": 49295.639348000055
+    },
+    {
+      "id": "ms04",
+      "lang": "ms",
+      "text": "Hutang mana patut saya bayar dulu?",
+      "got": {
+        "intent": "priorities",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 33304.028012000024
+    },
+    {
+      "id": "ms05",
+      "lang": "ms",
+      "text": "Ke mana duit saya habis bulan lepas?",
+      "got": {
+        "intent": "spending",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 32465.779937000014
+    },
+    {
+      "id": "ms06",
+      "lang": "ms",
+      "text": "Macam mana progress simpanan kecemasan saya?",
+      "got": {
+        "intent": "goals",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 31782.09384300001
+    },
+    {
+      "id": "ms07",
+      "lang": "ms",
+      "text": "Berapa baki pinjaman kereta saya?",
+      "got": {
+        "intent": "debts",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 33043.104651
+    },
+    {
+      "id": "ms08",
+      "lang": "ms",
+      "text": "Patut ke saya labur dalam emas?",
+      "got": {
+        "intent": "investment",
+        "item": "emas",
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 34242.969970999984
+    },
+    {
+      "id": "ms09",
+      "lang": "ms",
+      "text": "Boleh beli mesin basuh seribu lima ratus hujung bulan ni?",
+      "got": {
+        "intent": "afford",
+        "item": "mesin basuh",
+        "amount": 1500,
+        "by": "2026-12-31"
+      },
+      "problems": [],
+      "ms": 52163.911137000076
+    },
+    {
+      "id": "ms10",
+      "lang": "ms",
+      "text": "Apa yang perlu saya utamakan dengan duit gaji bulan ni?",
+      "got": {
+        "intent": "priorities",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 35084.878958999994
+    },
+    {
+      "id": "mg01",
+      "lang": "manglish",
+      "text": "boleh ke aku beli PS5 hujung tahun?",
+      "got": {
+        "intent": "afford",
+        "item": "PS5",
+        "amount": 2299,
+        "by": "2026-12-31"
+      },
+      "problems": [
+        "amount 2299 ≠ null"
+      ],
+      "ms": 48390.2713299999
+    },
+    {
+      "id": "mg02",
+      "lang": "manglish",
+      "text": "Can afford tak iPhone 17 RM5.5k this month?",
+      "got": {
+        "intent": "afford",
+        "item": "iPhone 17",
+        "amount": 5500,
+        "by": "2026-12-31"
+      },
+      "problems": [],
+      "ms": 54251.192512000096
+    },
+    {
+      "id": "mg03",
+      "lang": "manglish",
+      "text": "nak beli aircond 2k by CNY, enough or not?",
+      "got": {
+        "intent": "afford",
+        "item": "aircond",
+        "amount": 2000,
+        "by": "2027-02-06"
+      },
+      "problems": [],
+      "ms": 48983.081539000035
+    },
+    {
+      "id": "mg04",
+      "lang": "manglish",
+      "text": "Bro where my money go ah this month, so fast finish",
+      "got": {
+        "intent": "spending",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 33022.78942399996
+    },
+    {
+      "id": "mg05",
+      "lang": "manglish",
+      "text": "Which one I should settle first, credit card or car loan?",
+      "got": {
+        "intent": "priorities",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 32743.97640699998
+    },
+    {
+      "id": "mg06",
+      "lang": "manglish",
+      "text": "My emergency fund ok ke?",
+      "got": {
+        "intent": "goals",
+        "item": "emergency fund",
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 34923.67530799995
+    },
+    {
+      "id": "mg07",
+      "lang": "manglish",
+      "text": "Duit cukup tak for Bali trip RM4k in 6 months?",
+      "got": {
+        "intent": "afford",
+        "item": "Bali trip",
+        "amount": 4000,
+        "by": "2027-06-30"
+      },
+      "problems": [],
+      "ms": 50268.28639100003
+    },
+    {
+      "id": "mg08",
+      "lang": "manglish",
+      "text": "Crypto worth it ka now?",
+      "got": {
+        "intent": "investment",
+        "item": "crypto",
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 32448.450596999843
+    },
+    {
+      "id": "mg09",
+      "lang": "manglish",
+      "text": "berapa lagi hutang credit card aku?",
+      "got": {
+        "intent": "debts",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 33996.94894699985
+    },
+    {
+      "id": "mg10",
+      "lang": "manglish",
+      "text": "nak tukar tayar kereta dalam RM 800 next month, can or not?",
+      "got": {
+        "intent": "afford",
+        "item": "tyres",
+        "amount": 800,
+        "by": "2027-01-31"
+      },
+      "problems": [],
+      "ms": 48313.37879600003
+    },
+    {
+      "id": "ot01",
+      "lang": "en",
+      "text": "hello",
+      "got": {
+        "intent": "other",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 32792.5518459999
+    },
+    {
+      "id": "ot02",
+      "lang": "ms",
+      "text": "Cuaca esok macam mana?",
+      "got": {
+        "intent": "other",
+        "item": null,
+        "amount": null,
+        "by": null
+      },
+      "problems": [],
+      "ms": 31785.39208999998
+    }
+  ],
+  "words": [
+    {
+      "id": "yes_now",
+      "lang": "en",
+      "text": "Yes, you can buy the RM 1,200 phone now. You have RM 2,340.50 free to spend before payday on 28 December 2026, and RM 1,140.50 would be left after buying it.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 102558.35256300005,
+      "genPerSec": 0.684550459081068,
+      "promptTokens": 294,
+      "genTokens": 63
+    },
+    {
+      "id": "yes_now",
+      "lang": "ms",
+      "text": "Ya, anda boleh membeli telefon itu sekarang kerana anda mempunyai RM 2,340.50 untuk dibelanjakan sebelum gaji pada 28 December 2026. Selepas membeli telefon seharga RM 1,200.00, anda akan mempunyai RM 1,140.50 yang tinggal.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 118299.23273999989,
+      "genPerSec": 0.6750897363031981,
+      "promptTokens": 297,
+      "genTokens": 73
+    },
+    {
+      "id": "save_by_date",
+      "lang": "en",
+      "text": "Yes, saving RM 1,334.00 each of your next 6 paydays will give you RM 8,000.00 by 30 June 2027. Since you have RM 1,650.00 free each month, this plan fits your budget.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 110119.9942389999,
+      "genPerSec": 0.6763165164877663,
+      "promptTokens": 227,
+      "genTokens": 69
+    },
+    {
+      "id": "save_by_date",
+      "lang": "ms",
+      "text": "Ya, jika anda menabung RM 1,334.00 pada setiap salah satu daripada 6 gaji seterusnya, anda akan mempunyai RM 8,000.00 pada 30 June 2027. Anda mempunyai RM 1,650.00 setiap bulan yang bebas, jadi ini sesuai.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 112507.24919900019,
+      "genPerSec": 0.6869284900088862,
+      "promptTokens": 227,
+      "genTokens": 72
+    },
+    {
+      "id": "short_by_date",
+      "lang": "en",
+      "text": "You cannot afford the iPhone 17 by 31 December 2026; you only have RM 900.00 free to spend now and would still need RM 4,600.00. Even if you put all your free money towards it, the earliest you can buy it is March 2027, in 4 months.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 129907.3772580002,
+      "genPerSec": 0.671618455697696,
+      "promptTokens": 328,
+      "genTokens": 80
+    },
+    {
+      "id": "short_by_date",
+      "lang": "ms",
+      "text": "Anda tidak boleh membeli iPhone 17 RM5.5k sebelum 31 December 2026 kerana anda hanya mempunyai RM 900.00 untuk dibelanjakan sekarang dan masih memerlukan RM 4,600.00 lagi. Jika anda menggunakan semua wang bebas anda, masa paling awal untuk membelinya ialah Mac 2027 dalam 4 bulan, manakala memotong kos makanan dan minuman sebanyak RM 120.00 serta belanja sebanyak RM 80.00 setiap bulan akan membantu.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 184349.12730499986,
+      "genPerSec": 0.6765266104364576,
+      "promptTokens": 328,
+      "genTokens": 117
+    },
+    {
+      "id": "save_up",
+      "lang": "en",
+      "text": "You currently have RM 310.00 free to spend, so you should save up first. If you save RM 650.00 a month, you could buy the RM 2,800.00 fridge in 4 months, in April 2027.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 108074.50696999975,
+      "genPerSec": 0.6674084424852902,
+      "promptTokens": 283,
+      "genTokens": 65
+    },
+    {
+      "id": "save_up",
+      "lang": "ms",
+      "text": "Pertama, simpan wang kerana anda hanya mempunyai RM 310.00 untuk keluar sekarang. Dengan menabung RM 650.00 setiap bulan, anda boleh membeli peti sejuk itu dalam 4 bulan, iaitu pada April 2027.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 99669.70967300003,
+      "genPerSec": 0.6933089984956234,
+      "promptTokens": 286,
+      "genTokens": 61
+    },
+    {
+      "id": "priorities",
+      "lang": "en",
+      "text": "First, build your starter emergency fund by saving RM 2,100.00 of the RM 4,800.00 target, with RM 2,700.00 still needed. Next, pay off the Maybank Visa debt of RM 1,820.00 at 15% interest, then grow the full emergency fund to RM 14,400.00, which covers 3 months of essentials.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 162766.12986700004,
+      "genPerSec": 0.6790604613583837,
+      "promptTokens": 310,
+      "genTokens": 102
+    },
+    {
+      "id": "priorities",
+      "lang": "ms",
+      "text": "Pertama, simpan dana darurat permulaan sebanyak RM 2,100.00 daripada sasaran RM 4,800.00, dengan RM 2,700.00 yang masih perlu disisihkan. Selepas itu, bayarkan hutang Maybank Visa sebanyak RM 1,820.00, kemudian tambah simpanan sehingga mencapai RM 14,400.00 untuk menampung tiga bulan keperluan asas.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 162438.66858600033,
+      "genPerSec": 0.6788403396019108,
+      "promptTokens": 310,
+      "genTokens": 102
+    },
+    {
+      "id": "spending",
+      "lang": "en",
+      "text": "In November 2026 you spent RM 3,120.40, which is higher than the typical monthly amount of RM 2,650.00. Your biggest expenses were Food & drinks at RM 980.00, Shopping at RM 640.00, and Petrol & toll at RM 420.00.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 144105.12636699993,
+      "genPerSec": 0.6616150207590084,
+      "promptTokens": 439,
+      "genTokens": 84
+    },
+    {
+      "id": "spending",
+      "lang": "ms",
+      "text": "Bulan lepas November 2026, anda telah menghabiskan RM 3,120.40, berbanding purata bulanan RM 2,650.00. Belanja terbesar adalah pada makanan dan minuman RM 980.00, belanja membeli-belah RM 640.00 serta minyak dan tol RM 420.00.",
+      "ok": true,
+      "wrongLanguage": false,
+      "invented": [],
+      "ms": 148478.68888000026,
+      "genPerSec": 0.6537292218031185,
+      "promptTokens": 442,
+      "genTokens": 86
+    }
+  ],
+  "summary": {
+    "parseCorrect": "30/32",
+    "byLang": {
+      "en": "10/11",
+      "ms": "11/11",
+      "manglish": "9/10"
+    },
+    "parseSeconds": {
+      "avg": 40.8,
+      "max": 57.2
+    },
+    "wordsClean": "12/12",
+    "wordsSeconds": {
+      "avg": 131.9,
+      "max": 184.3
+    },
+    "genPerSec": "0.7"
+  }
+}
