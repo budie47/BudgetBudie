@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, PiggyBank, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, MessageCircleQuestion, PiggyBank, XCircle } from "lucide-react";
 import Link from "next/link";
 import type { Affordability, AdvisorInputs, PriorityStep, Snapshot } from "@/lib/advisor-math";
 import { formatDate, formatDayMonth, formatMonth } from "@/lib/dates";
@@ -399,9 +399,14 @@ export function PrioritiesCard({ steps, snapshot, currency, hideSavings }: { ste
           ))}
         </ol>
       )}
-      <Link href="/afford" className="btn-ghost mt-3">
-        <PiggyBank size={16} aria-hidden="true" /> Can I afford it?
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link href="/afford" className="btn-ghost">
+          <PiggyBank size={16} aria-hidden="true" /> Can I afford it?
+        </Link>
+        <Link href="/ask" className="btn-ghost">
+          <MessageCircleQuestion size={16} aria-hidden="true" /> Ask a question
+        </Link>
+      </div>
     </section>
   );
 }

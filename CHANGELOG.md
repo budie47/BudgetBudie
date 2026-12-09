@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (9 December 2026)
+
+- **Ask**: type questions about your money in English, Malay or a mix ("boleh ke aku beli PS5 RM2.4k hujung tahun?"). It answers whether you can afford something and by when, how much is free to spend until payday, what to pay or save first, where the money went, and how goals and debts are doing.
+- Reads amounts ("RM3.5k", "2 ribu", "seribu lima ratus"), dates ("bulan depan", "hujung tahun", "in 6 months", "by Raya", "CNY") and follow-ups ("what about by June?", "kalau RM 2,000?"). Each answer shows how the question was read.
+- Answers in English or Malay, or **Auto** to match the question. Tap a suggestion to ask the next question.
+- No AI, and nothing is saved: the conversation lives only in the browser tab. Investment questions are politely declined.
+- Ask is in the menu, at the top on phones, and on the Priorities card on Home.
+- Local AI test results for small models on a home server are in `bench/llm/RESULTS.md`.
+
 ## 1.4.0 (9 December 2026)
 
 - **Can I afford it?** Type a price and an optional date. BudgetBudie says whether you can buy it now, whether savings can cover it and still leave your emergency fund intact, or how much to save from each salary and the month you'll have it. It suggests cuts from optional categories when it doesn't fit, and **Make this a savings goal** fills in a new goal. The figures behind every answer are shown.

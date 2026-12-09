@@ -28,6 +28,7 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - CSV export of everything you can see, and CSV import of bank statements with a preview, duplicate check and category suggestions
 - Installs to your phone's home screen and opens like an app, over Tailscale's HTTPS address
 - "Can I afford it?": type a price and an optional date to see if you can buy it now, when, and how much to save each month, worked out exactly from your own income, spending, bills, debts and goals
+- Ask: type questions in English, Malay or a mix ("boleh ke aku beli PS5 RM2.4k hujung tahun?") and get answers from the same figures, with no AI and nothing saved
 - Priorities on Home: what to do with spare money, in order (overdue payments, emergency fund, credit cards, goals)
 - Ask Claude about your budget: a read-only MCP server built in, with personal access tokens that see only what you can see
 - Nightly database backups to any folder or network share, with a restore command
@@ -165,6 +166,22 @@ To make the advice accurate:
 - Give uncategorised spending a category. Home shows how many need one.
 
 It respects privacy like the rest of the app: family members' private accounts aren't counted, and if you hide savings, they're left out of the answer. It helps with budgeting, saving and debt, not investments.
+
+## Ask
+
+**Ask** (in the menu, and the **Ask** button at the top on phones) lets you type questions in your own words, in English, Malay or a mix of both. It answers:
+
+- **Can I afford it?** "Can I afford a RM 3,500 laptop?", "nak beli motor RM15k sebelum Raya, cukup tak?"
+- **Free to spend:** "how much free money do I have?", "berapa duit aku boleh guna sampai gaji?"
+- **What comes first:** "what should I pay off first?", "hutang mana patut saya bayar dulu?"
+- **Where the money went:** "where did my money go this month?", "ke mana duit saya bulan lepas?"
+- **Goals and debts:** "am I on track with my goals?", "berapa baki pinjaman kereta saya?"
+
+Follow-ups work too: after a price question, "what about by June?" or "kalau RM 2,000?" keeps the rest. Each answer shows how the question was read, so a wrong reading is easy to spot.
+
+The question is read with plain rules (amounts like "RM3.5k" or "seribu lima ratus", dates like "bulan depan", "hujung tahun" or "by Raya"), and the answers come from the same calculations as Can I afford it?. No AI is used. Answers can be in English or Malay; **Auto** replies in the language of the question. The conversation stays in the browser tab and is gone when you close it. Investment questions get a polite "budgeting, saving and debt only".
+
+A small local AI model was tested to word the answers and read harder questions; see [bench/llm/RESULTS.md](bench/llm/RESULTS.md). It was accurate but too heavy for a small home server, so it's left for later.
 
 ## Ask Claude about your budget (MCP)
 

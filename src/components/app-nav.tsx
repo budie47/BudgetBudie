@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Home, List, PiggyBank, Plus, Receipt, Settings, Wallet } from "lucide-react";
+import { BarChart3, Home, List, MessageCircleQuestion, PiggyBank, Plus, Receipt, Settings, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar } from "./avatar";
@@ -15,6 +15,7 @@ const MAIN = [
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/receipts", label: "Receipts", icon: Receipt },
   { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/ask", label: "Ask", icon: MessageCircleQuestion },
 ] as const;
 
 const PLAN_PATHS = ["/budgets", "/goals", "/debts", "/trips", "/recurring"];
@@ -41,7 +42,7 @@ export function SideNav({ householdName, userName, userId, canAdd }: NavProps) {
         </Link>
       ) : null}
       <nav className="flex flex-col gap-1" aria-label="Main">
-        {[MAIN[0], MAIN[1], MAIN[5], MAIN[2], MAIN[3], MAIN[6], MAIN[4]].map(({ href, label, icon: Icon }) => {
+        {[MAIN[0], MAIN[7], MAIN[1], MAIN[5], MAIN[2], MAIN[3], MAIN[6], MAIN[4]].map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
             <Link
@@ -80,9 +81,17 @@ export function MobileTopBar({ userName, userId }: { userName: string; userId: s
         <Logo size={28} />
         <Wordmark />
       </Link>
-      <Link href="/settings" aria-label="Settings">
-        <Avatar name={userName} id={userId} size={32} />
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/ask"
+          className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-sm font-semibold text-ink"
+        >
+          <MessageCircleQuestion size={16} aria-hidden="true" /> Ask
+        </Link>
+        <Link href="/settings" aria-label="Settings">
+          <Avatar name={userName} id={userId} size={32} />
+        </Link>
+      </div>
     </div>
   );
 }
