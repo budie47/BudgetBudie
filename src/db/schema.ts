@@ -124,6 +124,17 @@ export const apiTokens = pgTable(
   (t) => [index("api_tokens_user_idx").on(t.userId)],
 );
 
+// Calls Ask made to an outside AI model, per month, so a monthly limit can be
+// kept and the cost shown. Only counts; no questions or answers are stored.
+export const aiUsage = pgTable("ai_usage", {
+  // "YYYY-MM"
+  month: text("month").primaryKey(),
+  requests: integer("requests").notNull().default(0),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const accounts = pgTable(
   "accounts",
   {

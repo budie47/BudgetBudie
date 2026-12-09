@@ -28,7 +28,7 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - CSV export of everything you can see, and CSV import of bank statements with a preview, duplicate check and category suggestions
 - Installs to your phone's home screen and opens like an app, over Tailscale's HTTPS address
 - "Can I afford it?": type a price and an optional date to see if you can buy it now, when, and how much to save each month, worked out exactly from your own income, spending, bills, debts and goals
-- Ask: type questions in English, Malay or a mix ("boleh ke aku beli PS5 RM2.4k hujung tahun?") and get answers from the same figures, with no AI and nothing saved
+- Ask: type questions in English, Malay or a mix ("boleh ke aku beli PS5 RM2.4k hujung tahun?") and get answers from the same figures, with nothing saved. Optionally uses Google Gemini for questions the rules can't read
 - Priorities on Home: what to do with spare money, in order (overdue payments, emergency fund, credit cards, goals)
 - Ask Claude about your budget: a read-only MCP server built in, with personal access tokens that see only what you can see
 - Nightly database backups to any folder or network share, with a restore command
@@ -78,6 +78,12 @@ All settings live in `.env` next to `docker-compose.yml`.
 | `BACKUP_TIME` | `03:00` | Daily backup time, 24-hour clock |
 | `BACKUP_KEEP_DAYS` | `14` | Backups older than this are deleted |
 | `FX_SOURCE` | `bnm` | `bnm` fetches daily exchange rates from Bank Negara Malaysia; `off` never fetches |
+| `ASK_AI` | `off` | `gemini` lets Ask use Google Gemini; see [Ask with Gemini](#ask-with-gemini-optional) |
+| `GEMINI_API_KEY` | (empty) | Paid Gemini API key, needed when `ASK_AI=gemini` |
+| `ASK_AI_MODEL` | `gemini-3.5-flash-lite` | Gemini model Ask uses |
+| `ASK_AI_REWORD` | `off` | `on` also lets Gemini word the answers |
+| `ASK_AI_MONTHLY_LIMIT` | `1000` | Most Gemini calls a month; after that Ask uses its own rules only |
+| `ASK_AI_THINKING` | (empty) | `minimal`, `low`, `medium` or `high` sets how long the model thinks; empty uses the model's default |
 | `BUDGETBUDIE_VERSION` | `latest` | Image version to run |
 
 ## Remote access with Tailscale
@@ -179,9 +185,33 @@ It respects privacy like the rest of the app: family members' private accounts a
 
 Follow-ups work too: after a price question, "what about by June?" or "kalau RM 2,000?" keeps the rest. Each answer shows how the question was read, so a wrong reading is easy to spot.
 
-The question is read with plain rules (amounts like "RM3.5k" or "seribu lima ratus", dates like "bulan depan", "hujung tahun" or "by Raya"), and the answers come from the same calculations as Can I afford it?. No AI is used. Answers can be in English or Malay; **Auto** replies in the language of the question. The conversation stays in the browser tab and is gone when you close it. Investment questions get a polite "budgeting, saving and debt only".
+The question is read with plain rules (amounts like "RM3.5k" or "seribu lima ratus", dates like "bulan depan", "hujung tahun" or "by Raya"), and the answers come from the same calculations as Can I afford it?. By default no AI is used. Answers can be in English or Malay; **Auto** replies in the language of the question. The conversation stays in the browser tab and is gone when you close it. Investment questions get a polite "budgeting, saving and debt only".
 
-A small local AI model was tested to word the answers and read harder questions; see [bench/llm/RESULTS.md](bench/llm/RESULTS.md). It was accurate but too heavy for a small home server, so it's left for later.
+A small local AI model was tested to word the answers and read harder questions; see [bench/llm/RESULTS.md](bench/llm/RESULTS.md). It was accurate but too heavy for a small home server, so Ask can use Google Gemini instead.
+
+### Ask with Gemini (optional)
+
+Ask can use Google Gemini for two jobs, and only these:
+
+1. **Reading questions its rules can't.** When a question doesn't match any rule, Gemini says what kind of question it is and picks out the price, date and item. BudgetBudie then works out the answer as usual. A price is only used if it's in the question.
+2. **Wording answers** (only with `ASK_AI_REWORD=on`). Gemini rewords the answer in English or Malay. Every number in its wording must already be in the answer, or the plain answer is shown instead.
+
+Each answer says when Gemini was used, and a worded answer has a link to show the plain one. If Gemini is slow, failing or out of calls for the month, Ask answers with its rules as usual.
+
+**What is sent to Google:** the question (and for follow-ups, how the last one was read). With `ASK_AI_REWORD=on`, also the answer's title and sentences, which include amounts and can include goal, debt or category names. Your entries, accounts and the rest of your data are never sent. Use a **paid** API key: Google says it doesn't use paid-tier content to improve its products, but it does use free-tier content.
+
+To turn it on:
+
+1. In [Google AI Studio](https://aistudio.google.com), set up billing for the API and create an API key. A Google AI Pro or Ultra plan comes with monthly API credits you can claim there.
+2. On the server, add to `.env` (keep the file readable only by root, e.g. `chmod 600 .env`):
+   ```
+   ASK_AI=gemini
+   GEMINI_API_KEY=your-key
+   ```
+   Add `ASK_AI_REWORD=on` to have answers worded too.
+3. Restart: `docker compose up -d`.
+
+**Settings → Ask** shows whether it's on and how many calls were made this month. A question costs a fraction of a US cent with the default model; check Google's price list for the current rates.
 
 ## Ask Claude about your budget (MCP)
 
@@ -243,6 +273,7 @@ Database changes are applied automatically when the app starts. Take a backup fi
 
 - Your data stays in the database and folders on your server
 - No telemetry, no tracking, no calls home. The one outside request is for exchange rates, which sends only a currency code and month to Bank Negara Malaysia, and can be turned off with `FX_SOURCE=off`
+- Ask can use Google Gemini only if you turn it on (`ASK_AI=gemini`); see [what is sent](#ask-with-gemini-optional)
 - Fonts are bundled with the app, so pages don't load anything from Google or other sites
 - Passwords are hashed with Argon2id; sessions and access tokens are stored as hashes
 

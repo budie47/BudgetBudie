@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/form-bits";
+import { aiSettings, aiUsageFor } from "@/lib/ask-ai";
 import { requireUser } from "@/lib/auth";
 import { formatBytes, getBackupStatus } from "@/lib/backup-status";
+import { todayIn } from "@/lib/dates";
 import { fxEnabled } from "@/lib/fx";
 import { logout } from "../../login/actions";
 import { HouseholdForm, PasswordForm, ProfileForm } from "./forms";
@@ -25,6 +27,9 @@ export default async function SettingsPage() {
   const backup = await getBackupStatus();
   const backupAgeHours = backup ? (Date.now() - new Date(backup.finishedAt).getTime()) / 3_600_000 : null;
   const backupStale = backupAgeHours === null || backupAgeHours > 36 || !backup?.ok;
+  const ai = aiSettings();
+  const aiUsage = ai ? await aiUsageFor(todayIn(household.timezone).slice(0, 7)) : null;
+  const n = new Intl.NumberFormat("en-MY");
 
   return (
     <>
@@ -67,6 +72,30 @@ export default async function SettingsPage() {
               ? "Amounts in other currencies are converted with Bank Negara Malaysia's daily noon rate. Only the currency code and month are sent to fetch it, and each rate is kept on your server. You can always type the amount from your card statement instead."
               : `Fetching rates is turned off on this server (FX_SOURCE=off). Amounts in other currencies use your last rate for that currency, or the ${household.baseCurrency} amount you type.`}
           </p>
+        </Section>
+
+        <Section title="Ask">
+          {ai && aiUsage ? (
+            <>
+              <p className="text-sm text-muted">
+                Ask uses Google Gemini ({ai.model}) to read questions its own rules can&apos;t
+                {ai.reword ? ", and to word answers more naturally" : ""}. Every number is still worked out here. Only the
+                question{ai.reword ? " and the answer's wording (amounts, and any goal, debt or category names in it) are" : " is"}{" "}
+                sent, never your entries or accounts. Each answer says when Gemini was used.
+              </p>
+              <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm">
+                <b>
+                  {n.format(aiUsage.requests)} of {n.format(ai.limit)}
+                </b>{" "}
+                Gemini calls this month · {n.format(aiUsage.inputTokens)} tokens in, {n.format(aiUsage.outputTokens)} out
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">
+              Ask answers with its own rules on this server; nothing is sent anywhere. The server owner can let it use Google
+              Gemini for questions the rules can&apos;t read (<code>ASK_AI</code> in the README).
+            </p>
+          )}
         </Section>
 
         <Section title="Backups">

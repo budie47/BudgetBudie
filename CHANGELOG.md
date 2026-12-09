@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 (9 December 2026)
+
+- **Ask with Google Gemini** (optional, off by default): set `ASK_AI=gemini` and a paid `GEMINI_API_KEY` and Ask uses Gemini for questions its own rules can't read. With `ASK_AI_REWORD=on`, Gemini also words the answers in English or Malay.
+- Every number still comes from BudgetBudie. A price Gemini reads is only kept if it's in the question, and a worded answer with any number that isn't in the plain answer is thrown away.
+- Each answer says when Gemini was used, and worded answers have **Show the plain answer**.
+- Only the question (and, when rewording, the answer's text) is sent; never your entries or accounts. If Gemini is off, slow, failing or over the monthly limit (`ASK_AI_MONTHLY_LIMIT`, default 1,000 calls), Ask answers with its rules as before.
+- **Settings → Ask** shows whether Gemini is on and how many calls were made this month.
+
 ## 1.5.0 (9 December 2026)
 
 - **Ask**: type questions about your money in English, Malay or a mix ("boleh ke aku beli PS5 RM2.4k hujung tahun?"). It answers whether you can afford something and by when, how much is free to spend until payday, what to pay or save first, where the money went, and how goals and debts are doing.

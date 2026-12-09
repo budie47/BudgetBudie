@@ -19,6 +19,8 @@ export type Reply = {
   links: { href: string; label: string; primary?: boolean }[];
   /** Follow-up questions to tap. */
   chips: string[];
+  /** Set when an outside AI model read the question or worded the answer. */
+  ai?: { note: string; plain: { label: string; lines: string[] } | null };
 };
 
 const locale = (lang: Lang) => (lang === "ms" ? "ms-MY" : "en-MY");
@@ -50,6 +52,27 @@ export function suggestions(lang: Lang): string[] {
     ? ["Boleh ke saya beli telefon RM 2,000?", "Berapa duit saya boleh guna?", "Apa patut saya bayar dulu?", "Ke mana duit saya bulan ni?", "Macam mana matlamat simpanan saya?", "Bila hutang saya habis?"]
     : ["Can I afford a RM 2,000 phone?", "How much free money do I have?", "What should I pay first?", "Where did my money go this month?", "Am I on track with my goals?", "When will my loans be paid off?"];
 }
+/** Says what the AI model did, so it's never hidden. `plain` is the engine's own wording. */
+export function aiNote(lang: Lang, provider: string, read: boolean, plain: string[] | null): Reply["ai"] {
+  if (!read && !plain) return undefined;
+  const ms = lang === "ms";
+  const what = ms
+    ? read && plain
+      ? `Soalan dibaca dan jawapan diolah oleh ${provider}`
+      : read
+        ? `Soalan dibaca oleh ${provider}`
+        : `Jawapan diolah oleh ${provider}`
+    : read && plain
+      ? `Question read and answer worded by ${provider}`
+      : read
+        ? `Question read by ${provider}`
+        : `Answer worded by ${provider}`;
+  return {
+    note: ms ? `${what}. Semua angka dikira oleh BudgetBudie.` : `${what}. Every number is worked out by BudgetBudie.`,
+    plain: plain ? { label: ms ? "Tunjuk ayat asal" : "Show the plain answer", lines: plain } : null,
+  };
+}
+
 const PAY_FIRST = (lang: Lang) => (lang === "ms" ? "Apa patut saya bayar dulu?" : "What should I pay first?");
 const FREE_MONEY = (lang: Lang) => (lang === "ms" ? "Berapa duit saya boleh guna?" : "How much free money do I have?");
 

@@ -22,6 +22,12 @@ services:
       RECEIPT_READER: ${RECEIPT_READER:-local}
       FX_SOURCE: ${FX_SOURCE:-bnm}
       READER_URL: http://reader:8000
+      ASK_AI: ${ASK_AI:-off}
+      ASK_AI_MODEL: ${ASK_AI_MODEL:-gemini-3.5-flash-lite}
+      ASK_AI_REWORD: ${ASK_AI_REWORD:-off}
+      ASK_AI_MONTHLY_LIMIT: ${ASK_AI_MONTHLY_LIMIT:-1000}
+      ASK_AI_THINKING: ${ASK_AI_THINKING:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:

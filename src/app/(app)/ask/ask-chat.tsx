@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Loader2, MessageCircleQuestion, PiggyBank, SendHorizontal, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, MessageCircleQuestion, PiggyBank, SendHorizontal, Sparkles, Trash2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { AskContext } from "@/lib/ask-parse";
@@ -28,6 +28,8 @@ function ToneIcon({ tone }: { tone: ReplyTone }) {
 }
 
 function ReplyCard({ reply, onChip, busy }: { reply: Reply; onChip: (q: string) => void; busy: boolean }) {
+  const [showPlain, setShowPlain] = useState(false);
+  const lines = showPlain && reply.ai?.plain ? reply.ai.plain.lines : reply.lines;
   return (
     <div className={`flex flex-col gap-2.5 rounded-2xl rounded-tl-sm border p-4 ${TONES[reply.tone]}`}>
       {reply.understood ? <p className="text-xs text-muted">{reply.understood}</p> : null}
@@ -35,7 +37,7 @@ function ReplyCard({ reply, onChip, busy }: { reply: Reply; onChip: (q: string) 
         <ToneIcon tone={reply.tone} />
         {reply.title}
       </p>
-      {reply.lines.map((line, i) => (
+      {lines.map((line, i) => (
         <p key={i} className="text-sm">
           {line}
         </p>
@@ -63,6 +65,17 @@ function ReplyCard({ reply, onChip, busy }: { reply: Reply; onChip: (q: string) 
         </div>
       ) : null}
       {reply.chips.length ? <Chips items={reply.chips} onPick={onChip} busy={busy} /> : null}
+      {reply.ai ? (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          <Sparkles size={12} aria-hidden="true" />
+          {reply.ai.note}
+          {reply.ai.plain ? (
+            <button type="button" onClick={() => setShowPlain((v) => !v)} aria-pressed={showPlain} className="font-semibold text-accent underline-offset-2 hover:underline">
+              {reply.ai.plain.label}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
     </div>
   );
 }
