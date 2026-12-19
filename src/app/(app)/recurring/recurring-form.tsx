@@ -6,6 +6,7 @@ import { currencySymbol } from "@/lib/money";
 
 type EntryType = "expense" | "income" | "transfer";
 type AccountOption = { id: string; name: string; currency: string; type: string };
+type PotOption = { id: string; name: string; accountId: string };
 type CategoryOption = { id: string; name: string; kind: "expense" | "income" };
 
 export type RecurringFormValues = {
@@ -16,6 +17,7 @@ export type RecurringFormValues = {
   currency: string;
   accountId: string;
   toAccountId: string;
+  goalId: string;
   categoryId: string;
   merchant: string;
   frequency: "weekly" | "monthly" | "yearly";
@@ -33,6 +35,7 @@ export function RecurringForm({
   initial,
   accounts,
   categories,
+  goals,
   currencies,
   baseCurrency,
   hasFamily,
@@ -41,6 +44,7 @@ export function RecurringForm({
   initial: RecurringFormValues;
   accounts: AccountOption[];
   categories: CategoryOption[];
+  goals: PotOption[];
   currencies: string[];
   baseCurrency: string;
   hasFamily: boolean;
@@ -48,10 +52,17 @@ export function RecurringForm({
   const [state, formAction] = useActionState(action, undefined);
   const [type, setType] = useState<EntryType>(initial.type);
   const [accountId, setAccountId] = useState(initial.accountId);
+  const [toAccountId, setToAccountId] = useState(initial.toAccountId || accounts.find((a) => a.id !== initial.accountId)?.id || "");
+  const [goalId, setGoalId] = useState(initial.goalId);
   const [currency, setCurrency] = useState(initial.currency);
   const [frequency, setFrequency] = useState(initial.frequency);
   const [every, setEvery] = useState(initial.every);
   const account = accounts.find((a) => a.id === accountId);
+  const pots = goals.filter((g) => g.accountId === toAccountId || g.accountId === accountId);
+  function changeAccount(id: string) {
+    setAccountId(id);
+    if (id === toAccountId) setToAccountId(accounts.find((a) => a.id !== id)?.id ?? "");
+  }
   const foreignAccount = account && account.currency !== baseCurrency;
   const cur = type === "transfer" || foreignAccount ? (account?.currency ?? baseCurrency) : currency;
   const checked = (name: string, fallback: boolean) => (state?.values ? state.values[name] === "on" : fallback);
@@ -143,7 +154,7 @@ export function RecurringForm({
           <label htmlFor="accountId" className="field-label">
             {type === "income" ? "Paid into" : type === "transfer" ? "From" : "Paid from"}
           </label>
-          <select id="accountId" name="accountId" className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <select id="accountId" name="accountId" className="input" value={accountId} onChange={(e) => changeAccount(e.target.value)}>
             {accounts
               .filter((a) => type === "transfer" || a.type !== "loan")
               .map((a) => (
@@ -159,7 +170,7 @@ export function RecurringForm({
             <label htmlFor="toAccountId" className="field-label">
               To
             </label>
-            <select id="toAccountId" name="toAccountId" className="input" defaultValue={valueOf(state, "toAccountId", initial.toAccountId)}>
+            <select id="toAccountId" name="toAccountId" className="input" value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
               {accounts
                 .filter((a) => a.id !== accountId)
                 .map((a) => (
@@ -189,6 +200,24 @@ export function RecurringForm({
           </div>
         )}
       </div>
+
+      {type === "transfer" && pots.length ? (
+        <div>
+          <label htmlFor="goalId" className="field-label">
+            Pot
+          </label>
+          <select id="goalId" name="goalId" className="input" value={pots.some((g) => g.id === goalId) ? goalId : ""} onChange={(e) => setGoalId(e.target.value)}>
+            <option value="">No pot</option>
+            {pots.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.accountId === toAccountId ? `Add to ${g.name}` : `Take from ${g.name}`}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-sm text-muted">Every entry this adds is counted in the pot.</p>
+          <FieldError state={state} name="goalId" />
+        </div>
+      ) : null}
 
       {type !== "transfer" ? (
         <div>

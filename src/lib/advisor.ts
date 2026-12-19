@@ -234,6 +234,15 @@ export async function getAdvisorInputs({ user, household, today }: Ctx, pre: Pre
     if (a.type === "savings") savings += v;
     else everyday += v;
   }
+  // Money in a pot that pays a credit card is already spent, so it isn't free
+  // to use for anything else.
+  for (const g of goals) {
+    const a = g.card ? accountsById.get(g.accountId) : undefined;
+    if (!a || a.archived) continue;
+    const held = Math.max(0, (await toBase(Number(g.saved), g.currency)) ?? 0);
+    if (a.type === "savings") savings -= held;
+    else if (EVERYDAY_TYPES.has(a.type)) everyday -= held;
+  }
 
   // ---- Due before payday: bills and transfers paid from everyday money, and
   // debt payments not set up as a bill.

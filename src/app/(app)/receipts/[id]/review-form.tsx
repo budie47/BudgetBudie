@@ -4,6 +4,8 @@ import { AlertTriangle, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useActionState, useMemo, useState } from "react";
 import { ConvertedAmount } from "@/components/converted-amount";
 import { FormError, SubmitButton } from "@/components/form-bits";
+import { SetAsideField, defaultSource } from "@/components/set-aside-field";
+import type { SetAsideOptions } from "@/lib/pots";
 import { compareAmounts, currencySymbol, formatMoney, parseAmount, subtractAmounts, sumAmounts } from "@/lib/money";
 import { saveReceipt } from "../actions";
 
@@ -35,6 +37,7 @@ export function ReviewForm({
   accounts,
   members,
   trips,
+  setAside,
   defaultAccountId,
   defaultTripId,
   userId,
@@ -44,7 +47,8 @@ export function ReviewForm({
   receiptId: string;
   draft: ReviewDraft;
   categories: Option[];
-  accounts: (Option & { shared: boolean; currency: string })[];
+  accounts: (Option & { shared: boolean; currency: string; type: string })[];
+  setAside: SetAsideOptions;
   members: Option[];
   trips: (Option & { currency: string })[];
   defaultAccountId: string;
@@ -73,6 +77,16 @@ export function ReviewForm({
   const account = accounts.find((a) => a.id === accountId);
   // A foreign-currency account can only pay in its own currency.
   const cur = account && account.currency !== base ? account.currency : currency;
+  // Until changed by hand, the source last used for the first item's category.
+  const [asideChoice, setAsideChoice] = useState<string | null>(null);
+  const asideSource =
+    account?.type !== "credit_card"
+      ? ""
+      : asideChoice !== null && setAside.cards.find((c) => c.cardId === accountId)?.sources.some((s) => s.value === asideChoice)
+        ? asideChoice
+        : asideChoice === null
+          ? defaultSource(setAside, accountId, items[0]?.categoryId ?? "")
+          : "";
   const parsedTotal = parseAmount(total);
 
   const check = useMemo(() => {
@@ -108,6 +122,7 @@ export function ReviewForm({
     currency: cur,
     baseTotal: cur === base ? "" : (baseTotal ?? ""),
     tripId,
+    setAside: asideSource,
     items: items.map((i) => ({ name: i.name, raw: i.raw, qty: i.qty, amount: i.amount, categoryId: i.categoryId || null })),
   });
 
@@ -365,6 +380,16 @@ export function ReviewForm({
           </div>
         ) : null}
       </div>
+      {account?.type === "credit_card" ? (
+        <SetAsideField
+          options={setAside}
+          cardId={account.id}
+          cardName={account.name}
+          value={asideSource}
+          onChange={setAsideChoice}
+          preselected={asideChoice === null}
+        />
+      ) : null}
       {members.length > 1 && account && !account.shared ? (
         <label className="flex items-start gap-3 rounded-xl border border-line bg-surface px-3.5 py-3">
           <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />

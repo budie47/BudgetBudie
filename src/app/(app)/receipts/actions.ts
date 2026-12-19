@@ -8,9 +8,10 @@ import { db } from "@/db";
 import { categories, lineItems, receipts, transactions, users } from "@/db/schema";
 import type { FormState } from "@/components/form-bits";
 import { requireUser } from "@/lib/auth";
-import { isValidDate } from "@/lib/dates";
+import { isValidDate, todayIn } from "@/lib/dates";
 import { resolveBaseAmount } from "@/lib/fx";
 import { allocateProportionally, compareAmounts, parseAmount, subtractAmounts, sumAmounts } from "@/lib/money";
+import { chargedAmount, planCover, writeCover, type CoverPlan } from "@/lib/pots";
 import { getVisibleAccount, isUuid } from "@/lib/queries";
 import { deleteReceiptFile } from "@/lib/receipts";
 import { getVisibleTrip } from "@/lib/trips";
@@ -34,6 +35,8 @@ const PayloadSchema = z.object({
   // The total in the base currency when typed by hand; empty uses the day's rate.
   baseTotal: z.string().max(20).optional().default(""),
   tripId: z.string().optional().default(""),
+  // Where money to pay the card comes from, when paid by credit card.
+  setAside: z.string().max(60).optional().default(""),
   items: z.array(ItemSchema).max(200),
 });
 
@@ -129,6 +132,20 @@ export async function saveReceipt(_prev: FormState, formData: FormData): Promise
   // Each entry's share of the total in the base currency, adding up exactly.
   const baseAmounts = currency === base ? amounts : allocateProportionally(amounts, converted.baseAmount);
 
+  let aside: CoverPlan | null = null;
+  if (payload.setAside && account.type === "credit_card") {
+    const planned = await planCover({
+      householdId: household.id,
+      userId: user.id,
+      today: todayIn(household.timezone),
+      cardId: account.id,
+      amount: chargedAmount({ amount: total.value, currency, baseAmount: converted.baseAmount }, account),
+      raw: payload.setAside,
+    });
+    if (!planned.ok) return { error: planned.error };
+    aside = planned.plan;
+  }
+
   const shared = account.visibility === "household" || payload.share;
   const merchant = payload.merchant || null;
   const adjustmentNote =
@@ -157,6 +174,23 @@ export async function saveReceipt(_prev: FormState, formData: FormData): Promise
           createdBy: user.id,
         })
         .returning({ id: transactions.id });
+      if (aside) {
+        const values = { amount: amounts[i], currency, baseAmount: baseAmounts[i] };
+        await writeCover(
+          tx,
+          user.id,
+          {
+            id: entry.id,
+            householdId: household.id,
+            amount: chargedAmount(values, account),
+            baseAmount: baseAmounts[i],
+            fxRate: converted.fxRate,
+            occurredOn: payload.date,
+            label: merchant,
+          },
+          aside,
+        );
+      }
       const groupItems = groups.get(key) ?? [];
       if (groupItems.length) {
         await tx.insert(lineItems).values(

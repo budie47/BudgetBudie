@@ -1,15 +1,17 @@
 import "server-only";
 import { CURRENCIES } from "./defaults";
 import { getGoalOptions } from "./goals";
+import type { AsideSource } from "./pot-math";
+import { getSetAsideOptions } from "./pots";
 import { getAccountsWithBalances, getCategories, getMembers } from "./queries";
 import { getTripOptions } from "./trips";
 
-/** Everything the entry form lists: accounts, categories, members, trips, goals and currencies. */
+/** Everything the entry form lists: accounts, categories, members, trips, pots and currencies. */
 export async function getEntryOptions(
   householdId: string,
   userId: string,
   baseCurrency: string,
-  keep: { accountIds?: (string | null)[]; categoryId?: string | null; paidBy?: string; tripId?: string | null } = {},
+  keep: { accountIds?: (string | null)[]; categoryId?: string | null; paidBy?: string; tripId?: string | null; setAside?: AsideSource | null } = {},
 ) {
   const [accountRows, categoryRows, members, trips, goals] = await Promise.all([
     getAccountsWithBalances(householdId, userId, true),
@@ -18,6 +20,10 @@ export async function getEntryOptions(
     getTripOptions(householdId, userId, keep.tripId),
     getGoalOptions(householdId, userId),
   ]);
+  const setAside = await getSetAsideOptions(householdId, userId, new Date().toISOString().slice(0, 10), {
+    keep: keep.setAside,
+    accounts: accountRows.filter((a) => !a.archived || a.id === keep.setAside?.id),
+  });
   // Active accounts, categories and members, plus whichever an entry being edited already uses.
   const accounts = accountRows
     .filter((a) => !a.archived || keep.accountIds?.includes(a.id))
@@ -35,6 +41,7 @@ export async function getEntryOptions(
     members: people,
     trips: trips.map((t) => ({ id: t.id, name: t.name, currency: t.currency })),
     goals,
+    setAside,
     currencies,
   };
 }

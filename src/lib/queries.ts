@@ -2,11 +2,12 @@ import "server-only";
 import { and, asc, desc, eq, gte, ilike, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { toFixed2 } from "./money";
+import { subtractAmounts, toFixed2 } from "./money";
 import {
   accounts,
   categories,
   goals,
+  potMoves,
   transactions,
   trips,
   users,
@@ -143,8 +144,9 @@ const toAccounts = alias(accounts, "to_accounts");
 /**
  * Income, spending, saving and debt payments between two dates, in the base
  * currency. Saving is money moved into savings or asset accounts or into a
- * savings goal (less money taken out); debt paid is money moved into loans
- * and credit cards.
+ * pot (less money taken out); debt paid is money moved into loans and credit
+ * cards. Money in a pot that pays a credit card is already spent, so putting
+ * it there isn't saving, and moving it there from savings takes from them.
  */
 export async function getMonthTotals(householdId: string, userId: string, start: string, end: string) {
   const savingTypes = sql`('savings', 'asset')`;
@@ -152,7 +154,8 @@ export async function getMonthTotals(householdId: string, userId: string, start:
   const fromSeen = sql`(${accounts.ownerId} = ${userId} or ${accounts.visibility} = 'household')`;
   const toSeen = sql`(${toAccounts.ownerId} = ${userId} or ${toAccounts.visibility} = 'household')`;
   const goalSeen = sql`(${goals.ownerId} = ${userId} or ${goals.visibility} = 'household')`;
-  const [row] = await db
+  const cardPot = sql`(${goals.cardAccountId} is not null and ${goalSeen})`;
+  const totalsQuery = db
     .select({
       income: sql<string>`coalesce(sum(case when ${transactions.type} = 'income' then ${transactions.baseAmount} end), 0)`,
       expense: sql<string>`coalesce(sum(case when ${transactions.type} = 'expense' then ${transactions.baseAmount} end), 0)`,
@@ -161,6 +164,10 @@ export async function getMonthTotals(householdId: string, userId: string, start:
       // totals don't hint at what someone's private accounts are.
       saved: sql<string>`coalesce(sum(case
         when ${transactions.type} <> 'transfer' then 0
+        -- Into a card pot: not saving, and taken from savings if it came from there.
+        when ${cardPot} and ${transactions.toAccountId} = ${goals.accountId}
+          then (case when ${accounts.type} in ${savingTypes} and ${fromSeen} then -${transactions.baseAmount} else 0 end)
+        when ${cardPot} then 0
         when ((${toAccounts.type} in ${savingTypes} and ${toSeen}) or (${transactions.toAccountId} = ${goals.accountId} and ${goalSeen}))
           and not (${accounts.type} in ${savingTypes} and ${fromSeen})
           then ${transactions.baseAmount}
@@ -185,10 +192,39 @@ export async function getMonthTotals(householdId: string, userId: string, start:
         lte(transactions.occurredOn, end),
       ),
     );
+  // Moves between pots only count when they cross into or out of a card pot.
+  const fromPot = alias(goals, "from_pot");
+  const toPot = alias(goals, "to_pot");
+  const potAccount = alias(accounts, "pot_account");
+  const movesQuery = db
+    .select({
+      out: sql<string>`coalesce(sum(
+        (case when ${toPot.cardAccountId} is not null and ${fromPot.cardAccountId} is null then 1
+              when ${fromPot.cardAccountId} is not null and ${toPot.cardAccountId} is null then -1 else 0 end)
+        * round(${potMoves.amount} * coalesce(${transactions.baseAmount} / nullif(case when ${transactions.currency} = ${potAccount.currency} then ${transactions.amount} else ${transactions.baseAmount} end, 0), 1), 2)), 0)`,
+    })
+    .from(potMoves)
+    .leftJoin(fromPot, eq(fromPot.id, potMoves.fromGoalId))
+    .leftJoin(toPot, eq(toPot.id, potMoves.toGoalId))
+    .innerJoin(potAccount, sql`${potAccount.id} = coalesce(${fromPot.accountId}, ${toPot.accountId})`)
+    .leftJoin(transactions, eq(transactions.id, potMoves.transactionId))
+    .where(
+      and(
+        eq(potMoves.householdId, householdId),
+        gte(potMoves.occurredOn, start),
+        lte(potMoves.occurredOn, end),
+        sql`(${potAccount.ownerId} = ${userId} or ${potAccount.visibility} = 'household')`,
+        // Money that was never in a pot only counted as saved in a savings account.
+        sql`(${potAccount.type} in ${savingTypes} or (${fromPot.id} is not null and ${toPot.id} is not null))`,
+        sql`(${fromPot.id} is null or ${fromPot.ownerId} = ${userId} or ${fromPot.visibility} = 'household')`,
+        sql`(${toPot.id} is null or ${toPot.ownerId} = ${userId} or ${toPot.visibility} = 'household')`,
+      ),
+    );
+  const [[row], [moves]] = await Promise.all([totalsQuery, movesQuery]);
   return {
     income: toFixed2(row?.income),
     expense: toFixed2(row?.expense),
-    saved: toFixed2(row?.saved),
+    saved: subtractAmounts(toFixed2(row?.saved), toFixed2(moves?.out)),
     debtPaid: toFixed2(row?.debtPaid),
   };
 }

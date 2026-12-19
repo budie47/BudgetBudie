@@ -51,7 +51,7 @@ function stepDetail(step: PriorityStep, s: Snapshot, money: ReturnType<typeof mo
     s.emergency.source === "goal"
       ? ` in ${s.emergency.name}`
       : s.emergency.source === "savings"
-        ? " in your savings accounts (no goal is marked as the emergency fund)"
+        ? " in your savings accounts (no pot is marked as the emergency fund)"
         : "";
   switch (step.key) {
     case "overdue":
@@ -67,9 +67,9 @@ function stepDetail(step: PriorityStep, s: Snapshot, money: ReturnType<typeof mo
               href={`/goals/new?${new URLSearchParams({ name: "Emergency fund", target: Math.round(s.emergency.fullTarget).toFixed(2), emergency: "1" })}`}
               className="font-semibold text-accent"
             >
-              up an emergency fund goal
+              up an emergency fund pot
             </Link>
-            , or tick &ldquo;This is my emergency fund&rdquo; on an existing goal, to track it.
+            , or tick &ldquo;This is my emergency fund&rdquo; on an existing pot, to track it.
           </>
         );
       }
@@ -362,7 +362,7 @@ export function AffordAnswer({
 
       {saving && canAddGoal ? (
         <Link href={goalHref} className="btn-primary self-start">
-          Make this a savings goal
+          Save for this in a pot
         </Link>
       ) : null}
     </section>

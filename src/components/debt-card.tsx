@@ -1,6 +1,7 @@
 import { Check, Minus, X } from "lucide-react";
 import Link from "next/link";
 import type { DebtMonth, DebtStatus } from "@/lib/debts";
+import type { GoalStatus } from "@/lib/goals";
 import { debtKindLabel } from "@/lib/defaults";
 import { formatDayMonth, formatMonth, formatShortMonth, monthName } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -88,7 +89,8 @@ export function debtLine(d: DebtStatus): string {
   return parts.join(" · ");
 }
 
-export function DebtCard({ d, canPay }: { d: DebtStatus; canPay: boolean }) {
+/** `pot` is the pot that pays this card, if there is one. */
+export function DebtCard({ d, canPay, pot }: { d: DebtStatus; canPay: boolean; pot?: GoalStatus }) {
   return (
     <div className="card flex flex-col gap-2.5 p-4">
       <Link href={`/accounts/${d.id}`} className="flex flex-col gap-2.5">
@@ -129,6 +131,16 @@ export function DebtCard({ d, canPay }: { d: DebtStatus; canPay: boolean }) {
           <VisibilityPill visibility={d.visibility} />
         </div>
       </Link>
+      {pot?.card?.cover && Number(d.owed) > 0 ? (
+        <Link href={`/goals/${pot.id}`} className="flex flex-wrap justify-between gap-x-3 rounded-xl bg-surface-2 px-3 py-2.5 text-sm hover:brightness-95">
+          <span>
+            <b className="tabular text-accent">{formatMoney(pot.card.cover.aside, d.currency)}</b> put aside in {pot.name}
+          </span>
+          {Number(pot.card.cover.short) > 0 ? (
+            <span className="tabular font-semibold text-warn">{formatMoney(pot.card.cover.short, d.currency)} not covered</span>
+          ) : null}
+        </Link>
+      ) : null}
       {canPay && Number(d.owed) > 0 ? (
         <Link href={`/add?type=transfer&to=${d.id}&return=%2Fdebts`} className="btn-ghost self-start">
           Record a payment

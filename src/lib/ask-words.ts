@@ -251,7 +251,7 @@ export function affordReply(o: {
     const goalDate = r.byDate ?? (r.readyMonth ? `${r.readyMonth}-28` : r.earliest ? `${r.earliest.readyMonth}-28` : "");
     links.push({
       href: `/goals/new?${new URLSearchParams({ name: p.item ? thing : ms ? "Simpan untuk belian" : "Saving up", target: r.price.toFixed(2), ...(goalDate ? { date: goalDate } : {}) })}`,
-      label: ms ? "Jadikan matlamat simpanan" : "Make this a savings goal",
+      label: ms ? "Jadikan tabung" : "Save for this in a pot",
       primary: true,
     });
   }
@@ -337,7 +337,7 @@ function stepNote(step: PriorityStep, s: Snapshot, lang: Lang, money: ReturnType
         if (!step.target) return ms ? "Belum cukup entri untuk mengiranya." : "Not enough entries yet to size it.";
         return ms
           ? `Sasaran ${money(step.target, true)}. Tandakan satu matlamat sebagai dana kecemasan untuk menjejakinya.`
-          : `Target ${money(step.target, true)}. Mark a goal as your emergency fund to track it.`;
+          : `Target ${money(step.target, true)}. Mark a pot as your emergency fund to track it.`;
       }
       return step.status === "done"
         ? ms
@@ -387,7 +387,7 @@ export function prioritiesReply(o: { lang: Lang; snapshot: Snapshot; steps: Prio
   if (o.canWrite && steps.some((x) => (x.key === "starter_fund" || x.key === "full_fund") && x.status === "unknown" && x.target)) {
     links.unshift({
       href: `/goals/new?${new URLSearchParams({ name: ms ? "Dana kecemasan" : "Emergency fund", target: Math.round(s.emergency.fullTarget).toFixed(2), emergency: "1" })}`,
-      label: ms ? "Buat matlamat dana kecemasan" : "Set up an emergency fund goal",
+      label: ms ? "Buat tabung dana kecemasan" : "Set up an emergency fund pot",
       primary: true,
     });
   }
@@ -476,12 +476,15 @@ export type GoalLine = {
   name: string;
   currency: string;
   saved: string;
-  target: string;
-  percent: number;
-  status: "done" | "on_track" | "behind" | "no_date";
+  /** Null when the pot has no target. */
+  target: string | null;
+  percent: number | null;
+  status: "done" | "on_track" | "behind" | "no_date" | "no_target";
   neededPerMonth: number | null;
   targetDate: string | null;
   isEmergencyFund: boolean;
+  /** The credit card the pot pays, if any. */
+  cardName?: string | null;
 };
 
 export function goalsReply(o: { lang: Lang; goals: GoalLine[]; essentials: number; emergencyMonths: number; currency: string; canWrite: boolean }): Reply {
@@ -492,14 +495,14 @@ export function goalsReply(o: { lang: Lang; goals: GoalLine[]; essentials: numbe
     return {
       tone: "info",
       understood: null,
-      title: ms ? "Anda belum ada matlamat simpanan" : "You don't have any savings goals yet",
-      lines: [ms ? "Matlamat membantu anda menyimpan untuk sesuatu, termasuk dana kecemasan." : "A goal helps you save for something, including an emergency fund."],
+      title: ms ? "Anda belum ada tabung" : "You don't have any pots yet",
+      lines: [ms ? "Tabung membantu anda menyimpan untuk sesuatu, termasuk dana kecemasan." : "A pot helps you set money aside for something, including an emergency fund."],
       rows: [],
-      links: o.canWrite ? [{ href: "/goals/new", label: ms ? "Buat matlamat" : "Add a goal", primary: true }] : [],
+      links: o.canWrite ? [{ href: "/goals/new", label: ms ? "Buat tabung" : "Add a pot", primary: true }] : [],
       chips: [PAY_FIRST(lang)],
     };
   }
-  const dated = goals.filter((g) => g.status !== "no_date");
+  const dated = goals.filter((g) => g.status !== "no_date" && g.status !== "no_target");
   const ok = dated.filter((g) => g.status === "on_track" || g.status === "done").length;
   const behind = dated.length - ok;
   const lines: string[] = [];
@@ -523,6 +526,9 @@ export function goalsReply(o: { lang: Lang; goals: GoalLine[]; essentials: numbe
         return ms ? `Ketinggalan · perlu ${m(g.neededPerMonth ?? 0)} sebulan hingga ${fmtDate(g.targetDate!, lang)}` : `Behind · needs ${m(g.neededPerMonth ?? 0)} a month to ${fmtDate(g.targetDate!, lang)}`;
       case "no_date":
         return ms ? `${g.percent}% disimpan, tiada tarikh sasaran` : `${g.percent}% saved, no target date`;
+      case "no_target":
+        if (g.cardName) return ms ? `Untuk bayar ${g.cardName}` : `For paying ${g.cardName}`;
+        return ms ? "Tiada sasaran" : "No target";
     }
   };
   return {
@@ -533,16 +539,16 @@ export function goalsReply(o: { lang: Lang; goals: GoalLine[]; essentials: numbe
         ? `${ok} daripada ${dated.length} matlamat di landasan`
         : `${ok} of ${dated.length} goal${dated.length === 1 ? "" : "s"} on track`
       : ms
-        ? `${goals.length} matlamat, tiada tarikh sasaran`
-        : `${goals.length} goal${goals.length === 1 ? "" : "s"}, none with a target date`,
+        ? `${goals.length} tabung, tiada tarikh sasaran`
+        : `${goals.length} pot${goals.length === 1 ? "" : "s"}, none with a target date`,
     lines,
     rows: goals.map((g) => ({
       label: g.isEmergencyFund ? `${g.name} · ${ms ? "dana kecemasan" : "emergency fund"}` : g.name,
-      value: `${formatMoney(g.saved, g.currency)} / ${formatMoney(g.target, g.currency)}`,
+      value: g.target === null ? formatMoney(g.saved, g.currency) : `${formatMoney(g.saved, g.currency)} / ${formatMoney(g.target, g.currency)}`,
       note: note(g),
       tone: g.status === "behind" ? "warn" : g.status === "done" ? "good" : undefined,
     })),
-    links: [{ href: "/goals", label: ms ? "Matlamat" : "Goals" }],
+    links: [{ href: "/goals", label: ms ? "Tabung" : "Pots" }],
     chips: [PAY_FIRST(lang)],
   };
 }

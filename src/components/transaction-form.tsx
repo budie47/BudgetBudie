@@ -4,7 +4,9 @@ import { ArrowDown } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FieldError, FormError, SubmitButton, valueOf, type FormState } from "./form-bits";
 import { ConvertedAmount } from "./converted-amount";
+import { SetAsideField, defaultSource } from "./set-aside-field";
 import { useRate } from "./use-rate";
+import type { SetAsideOptions } from "@/lib/pots";
 import { convertAmount, currencySymbol, divideRates, parseAmount } from "@/lib/money";
 
 type Option = { id: string; name: string };
@@ -33,6 +35,8 @@ export type TransactionFormValues = {
   note: string;
   paidBy: string;
   shared: boolean;
+  /** Where card money was set aside from, as "pot:<id>" or "account:<id>"; "" for not set aside. */
+  setAside: string;
   returnTo?: string;
 };
 
@@ -54,6 +58,7 @@ export function TransactionForm({
   members,
   trips = [],
   goals = [],
+  setAside,
   baseCurrency,
   currencies,
   mode,
@@ -65,6 +70,7 @@ export function TransactionForm({
   members: Option[];
   trips?: TripChoice[];
   goals?: GoalOption[];
+  setAside: SetAsideOptions;
   baseCurrency: string;
   currencies: string[];
   mode: "create" | "edit";
@@ -85,6 +91,10 @@ export function TransactionForm({
   // A typed RM amount (or amount received), kept until the amount, currency or date changes.
   const [baseOverride, setBaseOverride] = useState<string | null>(initial.baseAmount || null);
   const [toOverride, setToOverride] = useState<string | null>(initial.toAmount || null);
+
+  // Null until changed by hand. New entries then start from the source last
+  // used for the category; edited ones from what was saved.
+  const [asideChoice, setAsideChoice] = useState<string | null>(mode === "edit" ? initial.setAside : null);
 
   const account = accounts.find((a) => a.id === accountId);
   const toAccount = accounts.find((a) => a.id === toAccountId);
@@ -132,6 +142,14 @@ export function TransactionForm({
   }
 
   const transfer = type === "transfer";
+  const onCard = type !== "income" && account?.type === "credit_card";
+  const asideCard = setAside.cards.find((c) => c.cardId === accountId);
+  const asideValue =
+    asideChoice !== null
+      ? asideCard?.sources.some((s) => s.value === asideChoice)
+        ? asideChoice
+        : ""
+      : defaultSource(setAside, accountId, transfer ? "" : categoryId);
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -301,7 +319,7 @@ export function TransactionForm({
           {goalChoices.length ? (
             <div>
               <label htmlFor="goalId" className="field-label">
-                Savings goal
+                Pot
               </label>
               <select id="goalId" name="goalId" className="input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
                 <option value="">None</option>
@@ -379,6 +397,21 @@ export function TransactionForm({
           <FieldError state={state} name="occurredOn" />
         </div>
       </div>
+
+      {onCard && account ? (
+        <div>
+          <SetAsideField
+            name="setAside"
+            options={setAside}
+            cardId={account.id}
+            cardName={account.name}
+            value={asideValue}
+            onChange={setAsideChoice}
+            preselected={asideChoice === null}
+          />
+          <FieldError state={state} name="setAside" />
+        </div>
+      ) : null}
 
       {!transfer && trips.length ? (
         <div>

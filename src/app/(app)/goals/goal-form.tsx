@@ -15,21 +15,28 @@ export type GoalFormValues = {
   color: string;
   shared: boolean;
   emergencyFund: boolean;
+  /** The credit card this pot pays, or "". */
+  cardAccountId: string;
+  cardPayDay: string;
 };
 
 export function GoalForm({
   action,
   initial,
   accounts,
+  cards,
   hasFamily,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: GoalFormValues;
   accounts: { id: string; name: string; currency: string }[];
+  /** Credit cards without a pot yet. */
+  cards: { id: string; name: string; currency: string }[];
   hasFamily: boolean;
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const [accountId, setAccountId] = useState(valueOf(state, "accountId", initial.accountId));
+  const [cardId, setCardId] = useState(initial.cardAccountId);
   const [color, setColor] = useState(initial.color);
   const cur = accounts.find((a) => a.id === accountId)?.currency ?? "MYR";
   return (
@@ -38,23 +45,64 @@ export function GoalForm({
       <FormError state={state} />
       <div>
         <label htmlFor="name" className="field-label">
-          Goal
+          Pot name
         </label>
         <input
           id="name"
           name="name"
           className="input"
           defaultValue={valueOf(state, "name", initial.name)}
-          placeholder="e.g. Emergency fund, Family holiday"
+          placeholder="e.g. Emergency, Trips, Car and motor"
           maxLength={60}
           required
         />
         <FieldError state={state} name="name" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {cards.length ? (
+        <div>
+          <label htmlFor="cardAccountId" className="field-label">
+            What it&apos;s for
+          </label>
+          <select id="cardAccountId" name="cardAccountId" className="input" value={cardId} onChange={(e) => setCardId(e.target.value)}>
+            <option value="">Saving or setting money aside</option>
+            {cards.map((c) => (
+              <option key={c.id} value={c.id}>
+                Paying {c.name}
+              </option>
+            ))}
+          </select>
+          {cardId ? (
+            <p className="mt-1.5 text-sm text-muted">
+              When you spend on this card, you can move the same amount into this pot from another pot or account. The pot shows how much
+              of the card is covered.
+            </p>
+          ) : null}
+          <FieldError state={state} name="cardAccountId" />
+        </div>
+      ) : null}
+      {cardId ? (
+        <div>
+          <label htmlFor="cardPayDay" className="field-label">
+            Day you pay the card
+          </label>
+          <input
+            id="cardPayDay"
+            name="cardPayDay"
+            type="number"
+            min={1}
+            max={31}
+            className="input tabular max-w-28"
+            defaultValue={valueOf(state, "cardPayDay", initial.cardPayDay)}
+            required
+          />
+          <p className="mt-1.5 text-sm text-muted">Home reminds you on this day of the month. Use 31 for the last day.</p>
+          <FieldError state={state} name="cardPayDay" />
+        </div>
+      ) : null}
+      <div className={cardId ? "hidden" : "grid gap-4 sm:grid-cols-2"}>
         <div>
           <label htmlFor="targetAmount" className="field-label">
-            Target ({currencySymbol(cur)})
+            Target ({currencySymbol(cur)}) <span className="font-normal text-muted">(optional)</span>
           </label>
           <input
             id="targetAmount"
@@ -63,7 +111,6 @@ export function GoalForm({
             className="input tabular"
             defaultValue={valueOf(state, "targetAmount", initial.targetAmount)}
             placeholder="0.00"
-            required
           />
           <FieldError state={state} name="targetAmount" />
         </div>
@@ -90,13 +137,13 @@ export function GoalForm({
           ))}
         </select>
         <p className="mt-1.5 text-sm text-muted">
-          Transfers into this account that you tag with the goal count towards it. One account can hold several goals.
+          One account can hold several pots, like the pots or jars in your banking app.
         </p>
         <FieldError state={state} name="accountId" />
       </div>
       <div>
         <label htmlFor="startingAmount" className="field-label">
-          Already saved ({currencySymbol(cur)})
+          Already in it ({currencySymbol(cur)})
         </label>
         <input
           id="startingAmount"
@@ -125,7 +172,7 @@ export function GoalForm({
           ))}
         </div>
       </fieldset>
-      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/50 px-3.5 py-3">
+      <label className={cardId ? "hidden" : "flex items-start gap-3 rounded-xl border border-line bg-surface-2/50 px-3.5 py-3"}>
         <input
           type="checkbox"
           name="emergencyFund"
@@ -135,7 +182,7 @@ export function GoalForm({
         <span className="text-sm">
           <span className="block font-semibold">This is my emergency fund</span>
           <span className="text-muted">
-            Money kept for job loss, illness or urgent repairs. Your priorities check it first. You can mark one goal.
+            Money kept for job loss, illness or urgent repairs. Your priorities check it first. You can mark one pot.
           </span>
         </span>
       </label>
@@ -150,12 +197,12 @@ export function GoalForm({
           <span className="text-sm">
             <span className="block font-semibold">Share with household</span>
             <span className="text-muted">
-              Family members see the goal&apos;s progress and can add money to it. Leave unticked to keep it to yourself.
+              Family members see how much is in the pot and can add money to it. Leave unticked to keep it to yourself.
             </span>
           </span>
         </label>
       ) : null}
-      <SubmitButton pendingText="Saving…">{initial.id ? "Save changes" : "Add goal"}</SubmitButton>
+      <SubmitButton pendingText="Saving…">{initial.id ? "Save changes" : "Add pot"}</SubmitButton>
     </form>
   );
 }

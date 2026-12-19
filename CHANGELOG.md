@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 (19 December 2026)
+
+- **Pots (tabung)** replace savings goals. Your goals carry over with their amounts and history. A target is now optional, so a pot can simply hold money set aside.
+- **Move money between pots** in the same account, with undo. Each account shows how much isn't in any pot.
+- **Card payment pots**: link a pot to a credit card. When you spend on the card, choose the pot or account the money comes from, and the same amount moves into the card's pot. It's preselected from what you used last time for that category, works for scanned receipts too, and follows the entry if you change or delete it.
+- The card's pot shows what's owed, put aside and not covered, and lists card spending with nothing set aside. On the day you choose (the 1st by default), Home reminds you to pay it with the amount filled in.
+- **Repeating transfers can go into a pot.** Before, they reached the account but weren't counted in any goal. Open each one under Plan → Bills to choose its pot.
+- Money in a card payment pot isn't counted as saved, and Can I afford it? doesn't treat it as spare.
+
 ## 1.6.1 (9 December 2026)
 
 - With `ASK_AI_REWORD=on`, Gemini now writes a real reply instead of repeating the answer: the direct answer first, then what matters most (the goal furthest behind, the bill due first), in natural English or Malay. Answers that are only a list, like goals and debts, get a reply too.

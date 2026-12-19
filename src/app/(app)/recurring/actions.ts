@@ -4,11 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { categories, recurring } from "@/db/schema";
+import { categories, goals, recurring } from "@/db/schema";
 import type { FormState } from "@/components/form-bits";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { isValidDate } from "@/lib/dates";
 import { echoValues } from "@/lib/form-values";
+import { goalVisibleTo } from "@/lib/goals";
 import { parseAmount } from "@/lib/money";
 import { getVisibleAccount, isUuid } from "@/lib/queries";
 import { addRecurringEntry, skipRecurring } from "@/lib/recurring";
@@ -30,6 +31,7 @@ async function parseRecurringForm({ user, household }: CurrentUser, formData: Fo
   if (!account || account.archived) fieldErrors.accountId = "Choose an account.";
 
   let toAccountId: string | null = null;
+  let goalId: string | null = null;
   let categoryId: string | null = null;
   let currency = account?.currency ?? household.baseCurrency;
   if (type === "transfer") {
@@ -37,6 +39,19 @@ async function parseRecurringForm({ user, household }: CurrentUser, formData: Fo
     const to = isUuid(id) ? await getVisibleAccount(household.id, user.id, id) : null;
     if (!to || to.archived || to.id === account?.id) fieldErrors.toAccountId = "Choose a different account to move the money to.";
     else toAccountId = to.id;
+    const rawGoal = String(formData.get("goalId") ?? "");
+    if (rawGoal) {
+      const [goal] = isUuid(rawGoal)
+        ? await db
+            .select()
+            .from(goals)
+            .where(and(eq(goals.id, rawGoal), eq(goals.householdId, household.id), goalVisibleTo(user.id), eq(goals.archived, false)))
+            .limit(1)
+        : [];
+      if (!goal) fieldErrors.goalId = "Choose a pot.";
+      else if (goal.accountId !== toAccountId && goal.accountId !== account?.id) fieldErrors.goalId = "This pot's money is kept in another account.";
+      else goalId = goal.id;
+    }
   } else {
     const chosen = String(formData.get("currency") ?? currency).toUpperCase();
     if (!/^[A-Z]{3}$/.test(chosen)) fieldErrors.currency = "Choose a currency.";
@@ -78,6 +93,7 @@ async function parseRecurringForm({ user, household }: CurrentUser, formData: Fo
       currency,
       accountId: account?.id ?? "",
       toAccountId,
+      goalId,
       categoryId,
       merchant: type === "transfer" ? null : merchant || null,
       frequency: frequency as "weekly" | "monthly" | "yearly",

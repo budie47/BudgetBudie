@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { Repeat } from "lucide-react";
+import { PiggyBank, Repeat } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -11,6 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { getEntryOptions } from "@/lib/entry-options";
 import { goalVisibleTo } from "@/lib/goals";
+import { formatSource } from "@/lib/pot-math";
+import { getCover } from "@/lib/pots";
 import { tripVisibleTo } from "@/lib/trips";
 import { formatMoney, formatRate, toFixed2 } from "@/lib/money";
 import { canEditTransaction, getTransactionFor, isUuid } from "@/lib/queries";
@@ -85,7 +87,7 @@ export default async function TransactionPage({
             ...(t.toAccountCurrency && t.toAccountCurrency !== t.currency
               ? ([["Received", formatMoney(t.toAmount, t.toAccountCurrency)]] as [string, string][])
               : []),
-            ...(goal ? ([["Savings goal", goal.name]] as [string, string][]) : []),
+            ...(goal ? ([["Pot", goal.name]] as [string, string][]) : []),
             ["Note", t.note ?? "—"],
             ["Added by", creator?.name ?? ""],
           ]
@@ -128,11 +130,13 @@ export default async function TransactionPage({
     );
   }
 
+  const cover = await getCover(t.id);
   const options = await getEntryOptions(household.id, user.id, base, {
     accountIds: [t.accountId, t.toAccountId],
     categoryId: t.categoryId,
     paidBy: t.paidBy,
     tripId: t.tripId,
+    setAside: cover?.source,
   });
 
   return (
@@ -143,6 +147,16 @@ export default async function TransactionPage({
           Marked paid with the usual amount. If this bill was different, change the amount and save.
         </p>
       ) : null}
+      {t.coversId ? (
+        <Link
+          href={`/transactions/${t.coversId}`}
+          className="mb-4 flex items-center gap-3 rounded-xl bg-info-soft px-3.5 py-2.5 text-sm text-info hover:brightness-95"
+        >
+          <PiggyBank size={18} className="shrink-0" aria-hidden="true" />
+          <span className="flex-1">This set money aside for a card entry. Change the amount or where it came from there.</span>
+          <span className="font-semibold">Open ›</span>
+        </Link>
+      ) : null}
       <TransactionForm
         mode="edit"
         action={updateTransaction}
@@ -151,6 +165,7 @@ export default async function TransactionPage({
         members={options.members}
         trips={options.trips}
         goals={options.goals}
+        setAside={options.setAside}
         baseCurrency={base}
         currencies={options.currencies}
         initial={{
@@ -171,6 +186,7 @@ export default async function TransactionPage({
           note: t.note ?? "",
           paidBy: t.paidBy,
           shared: t.visibility === "household",
+          setAside: cover ? formatSource(cover.source) : "",
         }}
       />
       {receiptSection}

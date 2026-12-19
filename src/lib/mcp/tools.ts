@@ -374,8 +374,9 @@ export const TOOLS: ToolDef[] = [
 
   defineTool({
     name: "get_goals",
-    title: "Savings goals",
-    description: "Savings goals with the amount saved, recent monthly pace, what's needed per month to hit the target date, and whether it's on track.",
+    title: "Pots and savings goals",
+    description:
+      "Pots (tabung): money set aside inside an account, with the amount in each. A pot may have a target, with the recent monthly pace, what's needed per month to hit the target date, and whether it's on track. A pot with pays_card holds money already spent on that credit card until the card is paid: owed, put_aside and not_covered show how much of the card is covered. Don't treat that money as savings.",
     input: z.object({ include_archived: z.boolean().default(false) }),
     run: async ({ include_archived }, ctx) => {
       const goals = await getGoals(ctx.household.id, ctx.user.id, ctx.today, { includeArchived: include_archived });
@@ -386,13 +387,23 @@ export const TOOLS: ToolDef[] = [
           currency: g.currency,
           target: g.targetAmount,
           saved: g.saved,
-          percent: Math.floor(g.percent),
+          percent: g.percent === null ? undefined : Math.floor(g.percent),
+          pays_card: g.card
+            ? compact({
+                card: g.card.name,
+                owed: g.card.cover?.owed,
+                put_aside: g.card.cover?.aside,
+                not_covered: g.card.cover?.short,
+                pay_day: g.card.payDay,
+                payment_due: g.card.remind,
+              })
+            : undefined,
           target_date: g.targetDate,
-          saving_per_month_recently: g.pace.toFixed(2),
+          saving_per_month_recently: g.card ? undefined : g.pace.toFixed(2),
           needed_per_month: g.projection.neededPerMonth?.toFixed(2),
           months_left: g.projection.monthsLeft,
           months_to_reach_at_recent_pace: g.projection.monthsAtPace,
-          status: g.projection.status,
+          status: g.card ? "card_payment" : g.projection.status,
           owner: g.ownerName,
           shared: g.visibility === "household",
           archived: g.archived || undefined,

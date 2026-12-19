@@ -19,7 +19,8 @@ A self-hosted family budgeting app. Track spending and income from any device. I
 - Home shows what's left to spend, a safe daily amount, and alerts at 80% and 100% of a budget
 - Receipt scanning on your own server: snap a photo or upload a PDF, it's read in the background, and you review the items before saving. English and Bahasa Melayu, SST, service charge, discounts and 5-sen rounding. One receipt can split into entries by category
 - Transfers between accounts, which never count as spending
-- Savings goals with a target date, progress, and what you need to save each month
+- Pots (tabung) for money you set aside inside an account, with an optional target and date, and moves between pots
+- Card payment pots: each time you spend on a credit card, the money to pay it moves into the card's pot, so it's ready on pay day
 - Debts: car loan, housing loan, PTPTN, personal loans and credit cards, with due-date reminders, monthly paid/unpaid status and an estimated payoff date
 - Spending abroad: enter the amount in THB, SGD or any of 27 currencies and see it in RM, using Bank Negara Malaysia's daily rate or the amount on your card statement
 - Trips that group travel spending, with a trip budget, and fill in the local currency while you're away
@@ -136,7 +137,8 @@ Categories are suggested from what you chose before for the same item or shop, t
 ## Savings, debts and other currencies
 
 - **Transfers** move money between accounts: topping up an e-wallet, saving, paying a credit card. They change both balances and never count as spending or income.
-- **Savings goals** live under **Plan → Savings**. A goal has a target, an optional date, and the account where its money is kept. **Add money** records a transfer into that account tagged with the goal. The goal shows what you need to save each month and whether your recent pace is enough.
+- **Pots** (tabung) live under **Plan → Pots**. A pot is money set aside inside an account, like the pots or jars in a banking app. **Add money** records a transfer into the account, and **Move money** moves it between pots in the same account. Give a pot a target and a date to see what you need to save each month and whether your recent pace is enough. Money that isn't in a pot is shown under each account.
+- **Card payment pots:** set a pot's **What it's for** to a credit card. From then on, spending on that card asks **Set the money aside from**: another pot in the same account, or an account. The spending is counted once, and the same amount moves into the card's pot. The pot shows what's owed, put aside and not covered, and **Pay card** records the payment. BudgetBudie only keeps the record, so it tells you what to move in your banking app.
 - **Debts** are loan or credit card accounts, shown under **Plan → Debts**. Paying one is a transfer into it. Add the monthly instalment (or a card's minimum payment) and due day to get a reminder on Home a week before, an estimated payoff date and the number of payments left. Each month is marked **Paid** once the payments in it reach the instalment, or **Unpaid** if they fall short. If interest is added, use **Update the balance** on the debt to match your statement.
 - **Other currencies:** pick the currency next to the amount. BudgetBudie shows the RM value at Bank Negara Malaysia's noon rate for that day, and you can change it to the amount on your card statement. Budgets and totals always use the RM amount. An account can also be in another currency, such as a travel cash wallet in baht.
 - **Trips** group travel spending. While a trip is on, new expenses and receipts start in its currency and are tagged with it. The trip page shows the total in RM, by category and by currency.
@@ -146,14 +148,14 @@ Exchange rates are fetched from `api.bnm.gov.my` the first time a currency is ne
 ## Bills, reports and your data
 
 - **Bills and repeats** live under **Plan → Bills**. Turn on "Add it automatically" for fixed amounts like Netflix, salary or a loan instalment: the entry is added on the day. Leave it off for bills that change, like TNB or water: Home shows them a week before, and **Mark paid** adds the usual amount for you to adjust. **Repeat this every month** on any entry sets one up from it.
-- **Hide savings:** the eye button on Accounts (or Home) hides savings and asset balances and leaves them out of the totals, so a big number doesn't make spending feel easier. Each person chooses for themselves, and it follows you across devices. Savings goals still show their progress.
+- **Hide savings:** the eye button on Accounts (or Home) hides savings and asset balances and leaves them out of the totals, so a big number doesn't make spending feel easier. Each person chooses for themselves, and it follows you across devices. Pots still show their amounts.
 - **Reports** (in the sidebar, or **Accounts → Reports**) show the last 12 months, spending by category against last month and the 3-month average, net worth at each month's end, and your most-bought items and top shops from scanned receipts.
 - **Export** from **Settings → Import and export**, or the CSV button on Reports. The file opens in Excel or Google Sheets.
 - **Import** a CSV from your bank's website, a spreadsheet, or a BudgetBudie export. BudgetBudie guesses the columns (date, description, debit and credit, or one amount column), shows a preview with any problems, skips entries you already have, and suggests categories from the shop names. Nothing is saved until you confirm.
 
 ## Can I afford it? and your priorities
 
-**Can I afford it?** (from the Priorities card on Home) answers "can I buy this, and when?". Type the price and, if you like, the date you want it by. It tells you whether you can pay now from everyday money, whether savings can cover it without touching your emergency fund, or how much to put aside from each salary and the month you'll have it. If it doesn't fit, it suggests a few optional categories to trim. **Make this a savings goal** opens a goal form already filled in.
+**Can I afford it?** (from the Priorities card on Home) answers "can I buy this, and when?". Type the price and, if you like, the date you want it by. It tells you whether you can pay now from everyday money, whether savings can cover it without touching your emergency fund, or how much to put aside from each salary and the month you'll have it. If it doesn't fit, it suggests a few optional categories to trim. **Save for this in a pot** opens a pot form already filled in.
 
 Everything is plain arithmetic on your own data, done on your server, with no AI involved, and **How this is worked out** shows every figure:
 
@@ -167,7 +169,7 @@ To make the advice accurate:
 
 - Tick **Essential** on categories you can't easily cut (**Settings → Categories**). Groceries, utilities, transport, health, school and insurance start ticked.
 - Set your **payday** and **emergency fund size** under **Settings → Household**. Without a payday, the day your repeating salary arrives is used.
-- Tick **This is my emergency fund** on a savings goal.
+- Tick **This is my emergency fund** on a pot.
 - Add the interest rate to credit cards and loans, and add yearly costs like road tax or insurance as yearly bills.
 - Give uncategorised spending a category. Home shows how many need one.
 

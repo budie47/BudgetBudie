@@ -67,7 +67,7 @@ describe("affordReply", () => {
   it("works out a saving plan in Malay, with a goal link and a follow-up chip", () => {
     const r = reply("Boleh ke saya beli motor RM 7,500 sebelum Raya?");
     expect(r.title).toMatch(/^Ya, menjelang 10 Mac 2027: simpan RM [\d,]+\.00 sebulan$/);
-    expect(r.links[0]).toMatchObject({ label: "Jadikan matlamat simpanan", primary: true });
+    expect(r.links[0]).toMatchObject({ label: "Jadikan tabung", primary: true });
     expect(r.links[0].href).toContain("target=7500.00");
     expect(r.links[0].href).toContain("date=2027-03-10");
     expect(r.chips[0]).toMatch(/^Kalau bulan \w+\?$/);
@@ -132,6 +132,26 @@ describe("other replies", () => {
     expect(r.title).toBe("1 of 2 goals on track");
     expect(r.lines[0]).toBe("Your emergency fund covers about 1.5 months of essentials (target 3).");
     expect(r.rows[1].note).toBe("Behind · needs RM 800.00 a month to 31 March 2027");
+  });
+
+  it("lists pots without a target", () => {
+    const pot = { currency: "MYR", target: null, percent: null, status: "no_target" as const, neededPerMonth: null, targetDate: null, isEmergencyFund: false };
+    const r = goalsReply({
+      lang: "en",
+      essentials: 0,
+      emergencyMonths: 3,
+      currency: "MYR",
+      canWrite: true,
+      goals: [
+        { ...pot, name: "Card", saved: "85.00", cardName: "UOB" },
+        { ...pot, name: "Trips", saved: "50.00" },
+      ],
+    });
+    expect(r.title).toBe("2 pots, none with a target date");
+    expect(r.rows.map((x) => [x.value, x.note])).toEqual([
+      ["RM 85.00", "For paying UOB"],
+      ["RM 50.00", "No target"],
+    ]);
   });
 
   const car: DebtLine = { name: "Saga loan", kind: "car", currency: "MYR", owed: "18000.00", paymentsLeft: 40, payoffMonth: "2030-04", neverPaidOff: false, paid: false, dueDate: "2026-12-15", interestRate: null };

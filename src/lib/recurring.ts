@@ -2,7 +2,7 @@
 import { and, asc, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { accounts, categories, households, recurring, transactions, users, type Household, type Recurring } from "@/db/schema";
+import { accounts, categories, goals, households, recurring, transactions, users, type Household, type Recurring } from "@/db/schema";
 import { daysBetween, nextOccurrence, todayIn } from "./dates";
 import { getRate, resolveBaseAmount } from "./fx";
 import { convertAmount, divideRates, sumAmounts } from "./money";
@@ -100,6 +100,11 @@ export async function addRecurringEntry(r: Recurring, household: Pick<Household,
     }
   }
 
+  // The pot it goes into, unless that was archived since.
+  const [pot] =
+    transfer && r.goalId ? await db.select().from(goals).where(and(eq(goals.id, r.goalId), eq(goals.archived, false))).limit(1) : [];
+  const goalId = transfer && pot && (pot.accountId === to.id || pot.accountId === from.id) ? pot.id : null;
+
   const next = nextOccurrence(date, r.frequency, r.every, r.anchorDay);
   const shared =
     (transfer ? from.visibility === "household" && to.visibility === "household" : from.visibility === "household") ||
@@ -126,6 +131,7 @@ export async function addRecurringEntry(r: Recurring, household: Pick<Household,
         accountId: from.id,
         toAccountId: transfer ? to.id : null,
         toAmount,
+        goalId,
         categoryId: transfer ? null : r.categoryId,
         merchant: transfer ? null : (r.merchant ?? r.name),
         note: transfer ? r.name : null,

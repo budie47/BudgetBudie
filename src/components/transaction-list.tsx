@@ -15,7 +15,9 @@ function initials(name: string) {
 }
 
 function transferTitle(t: ActivityRow) {
-  if (t.goalName) return t.toAccountId === t.goalAccountId ? `Saved for ${t.goalName}` : `Taken from ${t.goalName}`;
+  // Paying a card from its pot is a payment first.
+  if (t.toAccountType === "credit_card" && t.toAccountId !== t.goalAccountId) return `Paid ${t.toAccountName}`;
+  if (t.goalName) return t.toAccountId === t.goalAccountId ? `To ${t.goalName}` : `From ${t.goalName}`;
   if (t.toAccountType === "loan" || t.toAccountType === "credit_card") return `Paid ${t.toAccountName}`;
   return `To ${t.toAccountName}`;
 }
@@ -25,7 +27,7 @@ export function TransactionRow({ t, showPayer = false, baseCurrency = "MYR" }: {
   const title = transfer ? transferTitle(t) : t.merchant || t.categoryName || (t.type === "income" ? "Income" : "Expense");
   const color = transfer ? "#5C6F8A" : (t.categoryColor ?? "#8A9A93");
   const details = transfer
-    ? [`${t.accountName} → ${t.toAccountName}`, t.goalName ? "savings goal" : null, t.note]
+    ? [`${t.accountName} → ${t.toAccountName}`, t.goalName ? "pot" : null, t.note]
     : [t.merchant ? t.categoryName : null, t.accountName, t.tripName, showPayer ? t.paidByName.split(" ")[0] : null, t.receiptId ? "receipt" : null, t.note];
   const foreign = !transfer && t.currency !== baseCurrency;
   return (

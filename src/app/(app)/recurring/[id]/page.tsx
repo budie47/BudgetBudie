@@ -44,6 +44,7 @@ export default async function RecurringPage({ params }: { params: Promise<{ id: 
         action={updateRecurring}
         accounts={options.accounts}
         categories={options.categories}
+        goals={options.goals}
         currencies={options.currencies}
         baseCurrency={base}
         hasFamily={members.length > 1}
@@ -55,6 +56,7 @@ export default async function RecurringPage({ params }: { params: Promise<{ id: 
           currency: bill.currency,
           accountId: bill.accountId,
           toAccountId: bill.toAccountId ?? "",
+          goalId: bill.goalId ?? "",
           categoryId: bill.categoryId ?? "",
           merchant: bill.merchant ?? "",
           frequency: bill.frequency,

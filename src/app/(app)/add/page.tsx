@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
+import { AsideNote } from "@/components/aside-note";
 import { PageHeader } from "@/components/page-header";
 import { ReceiptUpload } from "@/components/receipt-upload";
 import { TransactionForm } from "@/components/transaction-form";
@@ -11,6 +12,8 @@ import { canWrite, requireUser } from "@/lib/auth";
 import { isValidDate, todayIn } from "@/lib/dates";
 import { isDebtType } from "@/lib/defaults";
 import { getEntryOptions } from "@/lib/entry-options";
+import { parseAmount } from "@/lib/money";
+import { isUuid } from "@/lib/queries";
 import { getActiveTrip } from "@/lib/trips";
 import { createTransaction } from "../transactions/actions";
 
@@ -25,6 +28,8 @@ type Params = {
   currency?: string;
   date?: string;
   saved?: string;
+  aside?: string;
+  amount?: string;
   return?: string;
 };
 
@@ -69,6 +74,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
     (last[0] && byId.has(last[0].accountId) && byId.get(last[0].accountId)!.type !== "loan" && last[0].accountId) ||
     (spendable[0] ?? accounts[0]).id;
   let toAccountId = (params.to && byId.has(params.to) && params.to) || "";
+  const amount = params.amount ? parseAmount(params.amount) : null;
   // Adding to a goal moves money into its account; "account" set to the goal's account means taking money out.
   const withdrawing = !!goal && params.account === goal.accountId;
   if (goal && type === "transfer" && !withdrawing) toAccountId = goal.accountId;
@@ -94,7 +100,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
     type === "income"
       ? "Add income"
       : type === "transfer"
-        ? goal
+        ? goal && !(withdrawing && toAccount && isDebtType(toAccount.type) && params.to)
           ? withdrawing
             ? `Take from ${goal.name}`
             : `Add to ${goal.name}`
@@ -119,6 +125,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
           Saved. Add the next one.
         </p>
       ) : null}
+      {isUuid(params.aside) ? <AsideNote householdId={household.id} userId={user.id} entryIds={[params.aside]} /> : null}
       {trip && !params.trip && type === "expense" ? (
         <p className="mb-4 rounded-xl bg-info-soft px-3.5 py-2.5 text-sm text-info">
           You&apos;re on <b>{trip.name}</b>, so new expenses are in {trip.currency} and tagged with the trip. Change either below.
@@ -133,11 +140,12 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
         members={options.members}
         trips={options.trips}
         goals={options.goals}
+        setAside={options.setAside}
         baseCurrency={base}
         currencies={options.currencies}
         initial={{
           type,
-          amount: "",
+          amount: amount?.ok ? amount.value : "",
           occurredOn: isValidDate(params.date) ? params.date : today,
           accountId,
           toAccountId,
@@ -151,6 +159,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
           note: "",
           paidBy: user.id,
           shared: false,
+          setAside: "",
           returnTo,
         }}
       />

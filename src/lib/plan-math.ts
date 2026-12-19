@@ -25,7 +25,7 @@ export type GoalProjection = {
   monthsLeft: number | null;
   /** When the goal is reached at the recent pace, as months from now. */
   monthsAtPace: number | null;
-  status: "done" | "on_track" | "behind" | "no_date";
+  status: "done" | "on_track" | "behind" | "no_date" | "no_target";
 };
 
 /**
@@ -34,11 +34,13 @@ export type GoalProjection = {
  */
 export function goalProjection(opts: {
   saved: number;
-  target: number;
+  /** Null for a pot without a target: there's nothing to project. */
+  target: number | null;
   pace: number;
   today: string;
   targetDate: string | null;
 }): GoalProjection {
+  if (opts.target === null) return { remaining: 0, neededPerMonth: null, monthsLeft: null, monthsAtPace: null, status: "no_target" };
   const remaining = Math.max(0, opts.target - opts.saved);
   const monthsAtPace = remaining === 0 ? 0 : opts.pace > 0 ? Math.ceil(remaining / opts.pace - 1e-9) : null;
   if (remaining === 0) return { remaining, neededPerMonth: 0, monthsLeft: 0, monthsAtPace, status: "done" };

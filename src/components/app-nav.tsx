@@ -9,7 +9,7 @@ import { Logo, Wordmark } from "./logo";
 const MAIN = [
   { href: "/", label: "Home", icon: Home },
   { href: "/activity", label: "Activity", icon: List },
-  // Budgets, savings goals, debts and trips.
+  // Budgets, pots, debts, trips and bills.
   { href: "/budgets", label: "Plan", icon: PiggyBank },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/settings", label: "Settings", icon: Settings },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { categories, lineItems, transactions } from "@/db/schema";
+import { AsideNote } from "@/components/aside-note";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { SubmitButton } from "@/components/form-bits";
 import { PageHeader } from "@/components/page-header";
@@ -12,6 +13,7 @@ import { requireUser } from "@/lib/auth";
 import { formatDate, todayIn } from "@/lib/dates";
 import { formatMoney, toFixed2 } from "@/lib/money";
 import { CURRENCIES } from "@/lib/defaults";
+import { getSetAsideOptions } from "@/lib/pots";
 import { getAccountsWithBalances, getCategories, getMembers, isUuid, transactionVisibleTo } from "@/lib/queries";
 import { getActiveTrip, getTripOptions } from "@/lib/trips";
 import { getVisibleReceipt, type ReceiptDraft } from "@/lib/receipts";
@@ -100,6 +102,7 @@ export default async function ReceiptPage({
             Saved{entries.length > 1 ? ` as ${entries.length} entries, one per category` : ""}.
           </p>
         ) : null}
+        {saved ? <AsideNote householdId={household.id} userId={user.id} entryIds={entries.map((e) => e.t.id)} /> : null}
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
             {entries.map(({ t, categoryName }) => (
@@ -141,6 +144,7 @@ export default async function ReceiptPage({
     getTripOptions(household.id, user.id),
     getActiveTrip(household.id, user.id, draft?.date ?? todayIn(household.timezone)),
   ]);
+  const setAside = await getSetAsideOptions(household.id, user.id, todayIn(household.timezone), { accounts: allAccounts });
   const accountRows = allAccounts.filter((a) => a.type !== "loan");
   // The receipt's currency, or the trip's when the receipt doesn't print one.
   const currency = draft?.currency || activeTrip?.currency || base;
@@ -167,7 +171,8 @@ export default async function ReceiptPage({
               receiptId={receipt.id}
               userId={user.id}
               defaultAccountId={defaultAccount}
-              accounts={accountRows.map((a) => ({ id: a.id, name: a.name, shared: a.visibility === "household", currency: a.currency }))}
+              accounts={accountRows.map((a) => ({ id: a.id, name: a.name, shared: a.visibility === "household", currency: a.currency, type: a.type }))}
+              setAside={setAside}
               categories={categoryRows.filter((c) => c.kind === "expense").map((c) => ({ id: c.id, name: c.name }))}
               members={members.filter((m) => m.role !== "viewer").map((m) => ({ id: m.id, name: m.name }))}
               trips={tripRows.map((t) => ({ id: t.id, name: t.name, currency: t.currency }))}

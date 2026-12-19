@@ -224,7 +224,7 @@ const RE = {
   free: /\b(free (money|to spend|cash)|spare cash|how much (money )?(can|could) (i|we) (spend|use)|how much (money )?(do|have) (i|we) (got |have )?(left|got)|money left|left (to spend|this month|until payday)|until payday|before payday|sampai gaji|sebelum gaji|boleh (guna|belanja|pakai)|duit (aku |saya |kami |kita )?(tinggal|ada|lebih) berapa|berapa (lagi )?duit|baki duit|tinggal berapa)\b/,
   spending:
     /\b(spend|money go(es)?|where (did|does|has) (all )?(my |our |the )?money|duit (aku |saya |kami |kita )?(pergi|habis|lari)|ke ?mana (duit|wang)|spent|spending|belanja\w*|perbelanjaan|expenses?|habis (duit|ke mana)|cut (back|down)|where (can|should) i cut|kurangkan|jimat|overspen\w*|so fast finish|cepat habis|budget)\b/,
-  goals: /\b(goals?|matlamat|sasaran|emergency fund|dana kecemasan|simpanan kecemasan|kecemasan|on track|savings?|simpanan|tabung)\b/,
+  goals: /\b(goals?|matlamat|sasaran|emergency fund|dana kecemasan|simpanan kecemasan|kecemasan|on track|savings?|simpanan|tabung|pots?)\b/,
   debts:
     /\b(debts?|hutang|loans?|pinjaman|credit cards?|kad kredit|cc|ptptn|instal+ments?|ansuran|paid off|habis bayar|lunas\w*|owe|berhutang|baki|mortgage)\b/,
   debtNames: /\b(hutang|loans?|pinjaman|credit cards?|kad kredit|ptptn|mortgage)\b/,

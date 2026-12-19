@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // Money columns use NUMERIC so amounts are stored exactly as entered (83.85),
@@ -190,6 +191,9 @@ export const categories = pgTable(
   (t) => [index("categories_household_idx").on(t.householdId)],
 );
 
+// Pots (tabung): money set aside inside an account for something, such as a
+// trip, a car fund or a credit card bill. Called goals in the code and the
+// addresses because they began as savings goals.
 export const goals = pgTable(
   "goals",
   {
@@ -201,9 +205,9 @@ export const goals = pgTable(
       .notNull()
       .references(() => users.id),
     name: text("name").notNull(),
-    // In the currency of the goal's account.
-    targetAmount: money("target_amount").notNull(),
-    // Money already put aside before the goal was created.
+    // In the currency of the pot's account. Empty when there's no target.
+    targetAmount: money("target_amount"),
+    // Money already put aside before the pot was created.
     startingAmount: money("starting_amount").notNull().default("0"),
     targetDate: date("target_date", { mode: "string" }),
     // Where the money is kept. Transfers into this account tagged with the
@@ -215,6 +219,13 @@ export const goals = pgTable(
     visibility: visibility("visibility").notNull().default("private"),
     // The safety net the advice checks first. Each person can mark one goal.
     isEmergencyFund: boolean("is_emergency_fund").notNull().default(false),
+    // A card payment pot: holds the money for what was already spent on this
+    // credit card until the card is paid.
+    cardAccountId: uuid("card_account_id").references(() => accounts.id),
+    // When the card was chosen; older card entries aren't listed as "not set aside".
+    cardLinkedAt: timestamp("card_linked_at", { withTimezone: true }),
+    // Day of the month you pay the card from the pot, 1 to 31 (31 means the last day).
+    cardPayDay: smallint("card_pay_day"),
     archived: boolean("archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -222,6 +233,9 @@ export const goals = pgTable(
     check("goals_target_positive", sql`${t.targetAmount} > 0`),
     index("goals_household_idx").on(t.householdId),
     uniqueIndex("goals_one_emergency_fund_idx").on(t.ownerId).where(sql`${t.isEmergencyFund}`),
+    // Each person has at most one active pot per card.
+    uniqueIndex("goals_one_pot_per_card_idx").on(t.ownerId, t.cardAccountId).where(sql`not ${t.archived}`),
+    check("goals_card_pay_day_range", sql`${t.cardPayDay} between 1 and 31`),
   ],
 );
 
@@ -285,6 +299,8 @@ export const recurring = pgTable(
       .notNull()
       .references(() => accounts.id),
     toAccountId: uuid("to_account_id").references(() => accounts.id),
+    // Transfers only: the pot the money goes into (or comes out of).
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
     categoryId: uuid("category_id").references(() => categories.id),
     merchant: text("merchant"),
     frequency: recurringFrequency("frequency").notNull().default("monthly"),
@@ -336,6 +352,9 @@ export const transactions = pgTable(
     // A transfer into (or out of) a savings goal's account.
     goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
     tripId: uuid("trip_id").references(() => trips.id, { onDelete: "set null" }),
+    // A transfer that sets money aside for a credit card entry. It follows
+    // that entry: changed with it, and deleted with it.
+    coversId: uuid("covers_id").references((): AnyPgColumn => transactions.id, { onDelete: "cascade" }),
     // Set when the entry was added from a recurring bill.
     recurringId: uuid("recurring_id").references(() => recurring.id, { onDelete: "set null" }),
     categoryId: uuid("category_id").references(() => categories.id),
@@ -366,6 +385,39 @@ export const transactions = pgTable(
     index("transactions_trip_idx").on(t.tripId),
     index("transactions_category_idx").on(t.categoryId),
     index("transactions_receipt_idx").on(t.receiptId),
+    index("transactions_covers_idx").on(t.coversId),
+  ],
+);
+
+// Money moved between two pots kept in the same account. The account's balance
+// doesn't change, so this isn't an entry. An empty side means money in the
+// account that isn't in any pot.
+export const potMoves = pgTable(
+  "pot_moves",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    fromGoalId: uuid("from_goal_id").references(() => goals.id, { onDelete: "cascade" }),
+    toGoalId: uuid("to_goal_id").references(() => goals.id, { onDelete: "cascade" }),
+    // Always positive, in the currency of the pots' account.
+    amount: money("amount").notNull(),
+    occurredOn: date("occurred_on", { mode: "string" }).notNull(),
+    // The credit card entry this money was set aside for. Changed and deleted with it.
+    transactionId: uuid("transaction_id").references(() => transactions.id, { onDelete: "cascade" }),
+    note: text("note"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("pot_moves_amount_positive", sql`${t.amount} > 0`),
+    check("pot_moves_sides", sql`${t.fromGoalId} is distinct from ${t.toGoalId}`),
+    index("pot_moves_from_idx").on(t.fromGoalId),
+    index("pot_moves_to_idx").on(t.toGoalId),
+    index("pot_moves_transaction_idx").on(t.transactionId),
   ],
 );
 
@@ -449,6 +501,7 @@ export type Budget = typeof budgets.$inferSelect;
 export type Receipt = typeof receipts.$inferSelect;
 export type LineItem = typeof lineItems.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
+export type PotMove = typeof potMoves.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type Trip = typeof trips.$inferSelect;
 export type Recurring = typeof recurring.$inferSelect;

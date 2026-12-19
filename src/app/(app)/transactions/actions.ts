@@ -7,12 +7,13 @@ import { db } from "@/db";
 import { categories, goals, transactions, users } from "@/db/schema";
 import type { FormState } from "@/components/form-bits";
 import { requireUser, type CurrentUser } from "@/lib/auth";
-import { isValidDate } from "@/lib/dates";
+import { isValidDate, todayIn } from "@/lib/dates";
 import { echoValues } from "@/lib/form-values";
 import { getRate, resolveBaseAmount } from "@/lib/fx";
 import { goalVisibleTo } from "@/lib/goals";
 import { convertAmount, divideRates, parseAmount } from "@/lib/money";
 import { canEditTransaction, getTransactionFor, getVisibleAccount, isUuid } from "@/lib/queries";
+import { chargedAmount, getCover, planCover, syncCover, writeCover, type CoverPlan } from "@/lib/pots";
 import { getVisibleTrip } from "@/lib/trips";
 
 type Values = Omit<typeof transactions.$inferInsert, "householdId" | "createdBy" | "id">;
@@ -92,9 +93,9 @@ async function parseTransactionForm({ user, household }: CurrentUser, formData: 
             .where(and(eq(goals.id, rawGoal), eq(goals.householdId, household.id), goalVisibleTo(user.id)))
             .limit(1)
         : [];
-      if (!goal || (goal.archived && goal.id !== existing?.goalId)) fieldErrors.goalId = "Choose a goal.";
+      if (!goal || (goal.archived && goal.id !== existing?.goalId)) fieldErrors.goalId = "Choose a pot.";
       else if (goal.accountId !== to.id && goal.accountId !== account.id) {
-        fieldErrors.goalId = "This goal's money is kept in another account.";
+        fieldErrors.goalId = "This pot's money is kept in another account.";
       } else goalId = goal.id;
     }
 
@@ -214,6 +215,54 @@ function revalidateAll() {
   revalidatePath("/", "layout");
 }
 
+/**
+ * What to do about money set aside for the entry: a plan to record (null for
+ * none), "sync" to keep what's there in step, or an error. The form only
+ * sends `setAside` when the account is a credit card with a pot.
+ */
+async function parseSetAside(
+  { user, household }: CurrentUser,
+  formData: FormData,
+  values: Values,
+  existing?: { id: string; accountId: string },
+): Promise<{ ok: true; plan: CoverPlan | null | "sync" } | { ok: false; state: FormState }> {
+  const raw = formData.get("setAside");
+  const applies = values.type !== "income";
+  if (typeof raw !== "string" || !applies) {
+    return { ok: true, plan: existing && applies && existing.accountId === values.accountId ? "sync" : null };
+  }
+  const card = await getVisibleAccount(household.id, user.id, values.accountId);
+  if (!card || card.type !== "credit_card") return { ok: true, plan: null };
+  const planned = await planCover({
+    householdId: household.id,
+    userId: user.id,
+    today: todayIn(household.timezone),
+    cardId: card.id,
+    amount: chargedAmount({ amount: values.amount, currency: values.currency!, baseAmount: values.baseAmount }, card),
+    raw,
+    replacing: existing ? await getCover(existing.id) : null,
+  });
+  if (planned.ok) return planned;
+  return { ok: false, state: { error: "Check the highlighted fields.", fieldErrors: { setAside: planned.error }, values: echoValues(formData) } };
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function saveCover(tx: Tx, { user, household }: CurrentUser, id: string, v: Values, plan: CoverPlan | null | "sync") {
+  const card = await getVisibleAccount(household.id, user.id, v.accountId);
+  const entry = {
+    id,
+    householdId: household.id,
+    amount: card ? chargedAmount({ amount: v.amount, currency: v.currency!, baseAmount: v.baseAmount }, card) : v.amount,
+    baseAmount: v.baseAmount,
+    fxRate: v.fxRate ?? null,
+    occurredOn: v.occurredOn,
+    label: v.merchant ?? v.note ?? null,
+  };
+  if (plan === "sync") await syncCover(tx, entry);
+  else await writeCover(tx, user.id, entry, plan);
+}
+
 /** Where to go after saving: back to the goal, debt or trip the form was opened from. */
 function returnPath(formData: FormData, fallback: string) {
   const to = String(formData.get("returnTo") ?? "");
@@ -225,20 +274,27 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
   if (current.user.role === "viewer") return { error: "Viewers can't add entries." };
   const parsed = await parseTransactionForm(current, formData);
   if (!parsed.ok) return parsed.state;
-  await db.insert(transactions).values({
-    ...parsed.values,
-    householdId: current.household.id,
-    createdBy: current.user.id,
+  const aside = await parseSetAside(current, formData, parsed.values);
+  if (!aside.ok) return aside.state;
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(transactions)
+      .values({ ...parsed.values, householdId: current.household.id, createdBy: current.user.id })
+      .returning({ id: transactions.id });
+    if (aside.plan) await saveCover(tx, current, row.id, parsed.values, aside.plan);
+    return row.id;
   });
   revalidateAll();
+  // After saving, remind which pot to move the money from at the bank.
+  const asideParam = aside.plan ? `&aside=${id}` : "";
   const v = parsed.values;
   if (formData.get("intent") === "another") {
     const sp = new URLSearchParams({ type: v.type ?? "expense", account: v.accountId, date: v.occurredOn, saved: "1" });
     if (v.tripId) sp.set("trip", v.tripId);
     if (v.type !== "transfer" && v.currency) sp.set("currency", v.currency);
-    redirect(`/add?${sp.toString()}`);
+    redirect(`/add?${sp.toString()}${asideParam}`);
   }
-  redirect(returnPath(formData, "/activity?saved=1"));
+  redirect(returnPath(formData, `/activity?saved=1${asideParam}`));
 }
 
 export async function updateTransaction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -249,10 +305,15 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   if (!canEditTransaction(existing, current.user.id, current.user.role)) return { error: "You can't change this entry." };
   const parsed = await parseTransactionForm(current, formData, existing);
   if (!parsed.ok) return parsed.state;
-  await db
-    .update(transactions)
-    .set({ ...parsed.values, updatedAt: new Date() })
-    .where(and(eq(transactions.id, id), eq(transactions.householdId, current.household.id)));
+  const aside = await parseSetAside(current, formData, parsed.values, existing);
+  if (!aside.ok) return aside.state;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(transactions)
+      .set({ ...parsed.values, updatedAt: new Date() })
+      .where(and(eq(transactions.id, id), eq(transactions.householdId, current.household.id)));
+    await saveCover(tx, current, id, parsed.values, aside.plan);
+  });
   revalidateAll();
   redirect(returnPath(formData, "/activity?saved=1"));
 }

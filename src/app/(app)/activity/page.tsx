@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AsideNote } from "@/components/aside-note";
 import { PageHeader } from "@/components/page-header";
 import { GroupedTransactions } from "@/components/transaction-list";
 import { requireUser } from "@/lib/auth";
@@ -20,6 +21,7 @@ type Params = {
   month?: string;
   limit?: string;
   saved?: string;
+  aside?: string;
   deleted?: string;
 };
 
@@ -74,6 +76,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           Saved.
         </p>
       ) : null}
+      {isUuid(params.aside) ? <AsideNote householdId={household.id} userId={user.id} entryIds={[params.aside]} /> : null}
       {params.deleted ? (
         <p role="status" className="mb-4 rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm font-medium">
           Entry deleted.

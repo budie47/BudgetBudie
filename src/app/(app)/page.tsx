@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, CalendarClock, Plane, Plus, ScanLine, Tags } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CreditCard, Plane, Plus, ScanLine, Tags } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/db";
@@ -13,6 +13,7 @@ import { countUncategorised, getAdvice } from "@/lib/advisor";
 import { canWrite, requireUser } from "@/lib/auth";
 import { getBudgetStatuses } from "@/lib/budgets";
 import { getDebts, dueSoon } from "@/lib/debts";
+import { getGoals } from "@/lib/goals";
 import { accountTypeLabel, isSavingsType } from "@/lib/defaults";
 import { HiddenAmount, SavingsToggle } from "@/components/savings-toggle";
 import { daysLeftInMonth, formatDayMonth, formatMonth, monthRange, todayIn } from "@/lib/dates";
@@ -34,7 +35,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const { start, end } = monthRange(month);
   const cur = household.baseCurrency;
 
-  const [totals, budgetRows, accountRows, recent, members, receiptCounts, debts, trip, bills] = await Promise.all([
+  const [totals, budgetRows, accountRows, recent, members, receiptCounts, debts, trip, bills, pots] = await Promise.all([
     getMonthTotals(household.id, user.id, start, end),
     getBudgetStatuses(household.id, user.id, month),
     getAccountsWithBalances(household.id, user.id),
@@ -48,12 +49,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getDebts(household.id, user.id, today),
     getActiveTrip(household.id, user.id, today),
     getBills(household.id, user.id, today, cur),
+    getGoals(household.id, user.id, today),
   ]);
+  // Cards to pay from their pot, from the pay day until it's done.
+  const cardsToPay = pots.filter((p) => p.ownerId === user.id && p.card?.remind && p.accountVisible);
   // Your own bills that need marking paid. Debts with a repeating payment set
   // up are reminded through the bill instead.
   const billsDue = bills.filter((b) => b.active && !b.autoAdd && b.ownerId === user.id && b.dueIn <= 7);
   const coveredDebts = new Set(bills.filter((b) => b.active && b.type === "transfer" && b.toAccountId).map((b) => b.toAccountId));
-  const reminders = dueSoon(debts).filter((d) => !coveredDebts.has(d.id));
+  const reminders = dueSoon(debts).filter((d) => !coveredDebts.has(d.id) && !cardsToPay.some((p) => p.card!.id === d.id));
   const [advice, uncategorised] = await Promise.all([
     getAdvice({ user, household, today }, { accounts: accountRows, bills, debts }),
     countUncategorised(household.id, user.id, today),
@@ -154,6 +158,30 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </span>
           <span className="font-semibold">Trip ›</span>
         </Link>
+      ) : null}
+
+      {cardsToPay.length ? (
+        <ul className="mb-5 flex flex-col gap-2" aria-label="Cards to pay">
+          {cardsToPay.map((p) => (
+            <li key={p.id}>
+              <Link
+                href={
+                  writer
+                    ? `/add?type=transfer&goal=${p.id}&account=${p.accountId}&to=${p.card!.id}&amount=${p.card!.cover!.payable}&return=${encodeURIComponent(`/goals/${p.id}`)}`
+                    : `/goals/${p.id}`
+                }
+                className="flex items-start gap-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn transition hover:brightness-95"
+              >
+                <CreditCard size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="flex-1">
+                  Time to pay <b>{p.card!.name}</b>: {formatMoney(p.card!.cover!.payable, p.currency)} is ready in {p.name}
+                  {Number(p.card!.cover!.short) > 0 ? `, ${formatMoney(p.card!.cover!.short, p.currency)} isn't covered` : ""}.
+                </span>
+                {writer ? <span className="font-semibold">Pay ›</span> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {reminders.length ? (

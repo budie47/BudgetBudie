@@ -7,6 +7,7 @@ import { PlanTabs } from "@/components/plan-tabs";
 import { canWrite, requireUser } from "@/lib/auth";
 import { todayIn } from "@/lib/dates";
 import { getDebts } from "@/lib/debts";
+import { getGoals } from "@/lib/goals";
 import { formatMoney, sumAmounts } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Debts" };
@@ -15,7 +16,8 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const { user, household } = await requireUser();
   const { saved } = await searchParams;
   const today = todayIn(household.timezone);
-  const debts = await getDebts(household.id, user.id, today);
+  const [debts, pots] = await Promise.all([getDebts(household.id, user.id, today), getGoals(household.id, user.id, today)]);
+  const potFor = (id: string) => pots.find((p) => p.card?.id === id && p.ownerId === user.id) ?? pots.find((p) => p.card?.id === id);
   const base = household.baseCurrency;
   const inBase = debts.filter((d) => d.currency === base);
   const owed = sumAmounts(inBase.map((d) => d.owed));
@@ -96,7 +98,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
                 <h2 className="mb-2 px-1 font-sans text-xs font-bold tracking-wider text-muted uppercase">{label as string}</h2>
                 <div className="flex flex-col gap-3">
                   {(list as typeof debts).map((d) => (
-                    <DebtCard key={d.id} d={d} canPay={writer} />
+                    <DebtCard key={d.id} d={d} canPay={writer} pot={potFor(d.id)} />
                   ))}
                 </div>
               </section>

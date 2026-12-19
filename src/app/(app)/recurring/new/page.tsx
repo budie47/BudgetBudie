@@ -34,6 +34,7 @@ export default async function NewRecurringPage({ searchParams }: { searchParams:
         action={createRecurring}
         accounts={accounts}
         categories={options.categories}
+        goals={options.goals}
         currencies={options.currencies}
         baseCurrency={base}
         hasFamily={members.length > 1}
@@ -44,6 +45,7 @@ export default async function NewRecurringPage({ searchParams }: { searchParams:
           currency: from?.currency ?? base,
           accountId: (from?.accountVisible ? from.accountId : null) ?? spendable?.id ?? accounts[0]?.id ?? "",
           toAccountId: from?.toAccountId ?? toDebt,
+          goalId: from?.goalId ?? "",
           categoryId: from?.categoryId ?? "",
           merchant: from?.merchant ?? "",
           frequency: "monthly",

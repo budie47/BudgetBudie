@@ -9,11 +9,19 @@ const STATUS = {
   on_track: { label: "On track", className: "bg-accent-soft text-accent" },
   behind: { label: "Behind", className: "bg-warn-soft text-warn" },
   no_date: null,
+  no_target: null,
 } as const;
 
 /** One line on how the goal is going: what's needed per month, or when it's reached at the current pace. */
 export function goalSummary(g: GoalStatus, today: string): string {
   const p = g.projection;
+  if (g.card) {
+    const c = g.card.cover;
+    if (!c) return `For ${g.card.name}`;
+    if (Number(c.owed) === 0) return `${g.card.name} has nothing to pay`;
+    return Number(c.short) === 0 ? `${g.card.name} is fully covered` : `${g.card.name} owes ${formatMoney(c.owed, g.currency)} · ${formatMoney(c.short, g.currency)} not covered`;
+  }
+  if (p.status === "no_target") return "No target";
   const month = today.slice(0, 7);
   const money = (n: number) => formatMoney(n.toFixed(2), g.currency);
   if (p.status === "done") return `Target of ${formatMoney(g.targetAmount, g.currency)} reached`;
@@ -29,9 +37,13 @@ export function goalSummary(g: GoalStatus, today: string): string {
 }
 
 export function GoalBar({ g }: { g: GoalStatus }) {
+  // A card pot fills up towards what's owed on the card.
+  const owed = Number(g.card?.cover?.owed ?? 0);
+  const percent = owed > 0 ? (Number(g.card!.cover!.aside) / owed) * 100 : g.percent;
+  if (percent === null) return null;
   return (
     <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="presentation">
-      <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, g.percent))}%`, backgroundColor: g.color }} />
+      <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, percent))}%`, backgroundColor: g.color }} />
     </div>
   );
 }
@@ -53,9 +65,10 @@ export function GoalCard({ g, today, href }: { g: GoalStatus; today: string; hre
       <div className="flex items-baseline justify-between gap-3">
         <span className="tabular">
           <b className="font-display text-xl">{formatMoney(g.saved, g.currency)}</b>{" "}
-          <span className="text-sm text-muted">of {formatMoney(g.targetAmount, g.currency)}</span>
+          {g.targetAmount ? <span className="text-sm text-muted">of {formatMoney(g.targetAmount, g.currency)}</span> : null}
+          {g.card ? <span className="text-sm text-muted">put aside</span> : null}
         </span>
-        <span className="tabular text-sm text-muted">{Math.floor(g.percent)}%</span>
+        {g.percent !== null ? <span className="tabular text-sm text-muted">{Math.floor(g.percent)}%</span> : null}
       </div>
       <GoalBar g={g} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted">
