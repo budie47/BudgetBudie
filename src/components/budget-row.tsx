@@ -3,7 +3,7 @@ import type { BudgetStatus } from "@/lib/budgets";
 import { formatMoney } from "@/lib/money";
 import { VisibilityPill } from "./visibility-pill";
 
-const BAR = { ok: "bg-accent", near: "bg-warn", over: "bg-bad" } as const;
+const BAR = { ok: "bg-accent", near: "bg-warn-bar", over: "bg-bad" } as const;
 
 export function BudgetBar({ b }: { b: BudgetStatus }) {
   return (

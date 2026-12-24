@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **New Home page.** What's left to spend always comes first, with a chart of the month so far against your budget. From the 7th, it also estimates where you'll finish at the current rate.
+- **To do** gathers cards and debts to pay, bills due, receipts to review and expenses without a category in one list. To skip a bill, open Plan → Bills.
+- Budgets on Home show the ones that need attention first, each with a mark for where even spending would be today.
+- On wide screens, Home uses two columns.
+- Categories with familiar names (in English or Malay) get an icon in budgets on Home and in lists of entries.
+- New fonts (Lexend and Source Sans 3), and amber and pale green shades that are easier to read in light mode.
+
 ## 1.7.0 (19 December 2026)
 
 - **Pots (tabung)** replace savings goals. Your goals carry over with their amounts and history. A target is now optional, so a pot can simply hold money set aside.

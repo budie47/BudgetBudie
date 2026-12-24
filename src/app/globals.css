@@ -10,13 +10,20 @@
   --line: #d3dcd6;
   --accent: #0e7a55;
   --accent-ink: #ffffff;
-  --accent-soft: #d5eee2;
-  --warn: #a86c12;
+  --accent-soft: #e0f4ea;
+  --warn: #8f5a0c;
+  --warn-bar: #d08a1e;
   --warn-soft: #fbeed3;
   --bad: #bf3b34;
   --bad-soft: #f8ddda;
   --info: #2f5fa8;
   --info-soft: #dde7f7;
+  /* The month card on Home. */
+  --hero: #0e7a55;
+  --hero-over: #a3312b;
+  --hero-ink: #ffffff;
+  --hero-muted: #e6f6ee;
+  --hero-est: #ffd98a;
   color-scheme: light;
 }
 
@@ -32,11 +39,16 @@
     --accent-ink: #052419;
     --accent-soft: #163a2c;
     --warn: #e4b04c;
+    --warn-bar: #e4b04c;
     --warn-soft: #3a2d12;
     --bad: #f07b71;
     --bad-soft: #3d1d1a;
     --info: #8db2f0;
     --info-soft: #1b2a42;
+    --hero: #0b6546;
+    --hero-over: #8a2b26;
+    --hero-muted: #d5eee2;
+    --hero-est: #ffd27a;
     color-scheme: dark;
   }
 }
@@ -52,13 +64,19 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
   --color-warn: var(--warn);
+  --color-warn-bar: var(--warn-bar);
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-sans: var(--font-figtree), "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-bricolage), "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --color-hero: var(--hero);
+  --color-hero-over: var(--hero-over);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-est: var(--hero-est);
+  --font-sans: var(--font-source-sans), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-lexend), "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 
 html,
@@ -72,11 +90,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  text-wrap: balance;
+/* In the base layer, so font-sans on a heading works. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
 }
 
 .tabular {

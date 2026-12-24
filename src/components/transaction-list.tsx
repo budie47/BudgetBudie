@@ -1,6 +1,7 @@
 import { ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "./avatar";
+import { categoryIcon } from "./category-icon";
 import { formatDayLabel } from "@/lib/dates";
 import { formatMoney, sumAmounts } from "@/lib/money";
 import type { ActivityRow } from "@/lib/queries";
@@ -29,6 +30,7 @@ export function TransactionRow({ t, showPayer = false, baseCurrency = "MYR" }: {
   const details = transfer
     ? [`${t.accountName} → ${t.toAccountName}`, t.goalName ? "pot" : null, t.note]
     : [t.merchant ? t.categoryName : null, t.accountName, t.tripName, showPayer ? t.paidByName.split(" ")[0] : null, t.receiptId ? "receipt" : null, t.note];
+  const Icon = transfer ? ArrowLeftRight : categoryIcon(t.categoryName);
   const foreign = !transfer && t.currency !== baseCurrency;
   return (
     <Link
@@ -41,7 +43,7 @@ export function TransactionRow({ t, showPayer = false, baseCurrency = "MYR" }: {
           className="grid size-10 place-items-center rounded-xl text-xs font-bold"
           style={{ backgroundColor: `${color}22`, color }}
         >
-          {transfer ? <ArrowLeftRight size={18} /> : initials(t.categoryName ?? title)}
+          {Icon ? <Icon size={18} /> : initials(t.categoryName ?? title)}
         </span>
         {showPayer ? (
           <span className="absolute -right-1.5 -bottom-1.5">

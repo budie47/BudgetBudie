@@ -131,3 +131,43 @@ export async function getBudgetStatuses(householdId: string, userId: string, mon
     } satisfies BudgetStatus;
   });
 }
+
+/**
+ * Day-by-day spending behind these budgets in `month`, counted the same way
+ * as `spent`, so the days add up to the budgets' total. An expense that counts
+ * towards two budgets is listed twice, as it is in that total.
+ */
+export async function getDailyBudgetSpending(
+  householdId: string,
+  rows: Pick<BudgetStatus, "categoryId" | "visibility" | "ownerId">[],
+  month: string,
+): Promise<{ date: string; total: string }[]> {
+  if (!rows.length) return [];
+  const { start, end } = monthRange(month);
+  const spending = await db
+    .select({
+      categoryId: transactions.categoryId,
+      paidBy: transactions.paidBy,
+      date: transactions.occurredOn,
+      total: sql<string>`sum(${transactions.baseAmount})`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.householdId, householdId),
+        eq(transactions.type, "expense"),
+        inArray(
+          transactions.categoryId,
+          rows.map((r) => r.categoryId),
+        ),
+        gte(transactions.occurredOn, start),
+        lte(transactions.occurredOn, end),
+      ),
+    )
+    .groupBy(transactions.categoryId, transactions.paidBy, transactions.occurredOn);
+  return rows.flatMap((b) =>
+    spending
+      .filter((s) => s.categoryId === b.categoryId && (b.visibility === "household" || s.paidBy === b.ownerId))
+      .map((s) => ({ date: s.date, total: s.total })),
+  );
+}

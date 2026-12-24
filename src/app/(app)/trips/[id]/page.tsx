@@ -51,7 +51,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           <>
             <div className="h-2 overflow-hidden rounded-full bg-surface-2">
               <div
-                className={`h-full rounded-full ${left!.startsWith("-") ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-accent"}`}
+                className={`h-full rounded-full ${left!.startsWith("-") ? "bg-bad" : pct >= 80 ? "bg-warn-bar" : "bg-accent"}`}
                 style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
               />
             </div>

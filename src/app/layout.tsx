@@ -1,17 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Lexend, Source_Sans_3 } from "next/font/google";
 import { ServiceWorker } from "@/components/service-worker";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served by the app itself, so pages
 // never call out to Google from your network.
-const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  variable: "--font-bricolage",
-  weight: ["600", "700", "800"],
-  display: "swap",
-});
+const sourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--font-source-sans", display: "swap" });
+const lexend = Lexend({ subsets: ["latin"], variable: "--font-lexend", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "BudgetBudie", template: "%s · BudgetBudie" },
@@ -33,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${figtree.variable} ${bricolage.variable}`}>
+    <html lang="en" className={`${sourceSans.variable} ${lexend.variable}`}>
       <body className="min-h-dvh antialiased">
         {children}
         <ServiceWorker />

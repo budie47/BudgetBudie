@@ -69,7 +69,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
             </p>
             <div className="h-2 overflow-hidden rounded-full bg-surface-2">
               <div
-                className={`h-full rounded-full ${left.startsWith("-") ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-accent"}`}
+                className={`h-full rounded-full ${left.startsWith("-") ? "bg-bad" : pct >= 80 ? "bg-warn-bar" : "bg-accent"}`}
                 style={{ width: `${Math.min(100, pct)}%` }}
               />
             </div>

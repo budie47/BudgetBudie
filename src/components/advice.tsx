@@ -375,7 +375,7 @@ export function PrioritiesCard({ steps, snapshot, currency, hideSavings }: { ste
   const open = steps.filter((s) => s.status !== "done" && s.key !== "rest").slice(0, 3);
   const shown = open.length ? open : steps.filter((s) => s.key === "rest");
   return (
-    <section className="card mb-5 p-5" aria-labelledby="priorities-heading">
+    <section className="card p-5" aria-labelledby="priorities-heading">
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 id="priorities-heading" className="text-lg font-bold">
           Your priorities

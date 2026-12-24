@@ -1,29 +1,32 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, CalendarClock, CreditCard, Plane, Plus, ScanLine, Tags } from "lucide-react";
+import { ArrowRight, CalendarClock, CreditCard, Plane, Plus, Repeat, ScanLine, Tags } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/db";
 import { receipts } from "@/db/schema";
 import { PrioritiesCard } from "@/components/advice";
 import { Avatar } from "@/components/avatar";
-import { BudgetRow } from "@/components/budget-row";
+import { dueText } from "@/components/bill-row";
+import { BudgetSummary, budgetsForHome } from "@/components/budget-summary";
+import { SubmitButton } from "@/components/form-bits";
+import { MonthHero } from "@/components/month-hero";
 import { PageHeader } from "@/components/page-header";
+import { TodoItem, type TodoTone } from "@/components/todo-list";
 import { GroupedTransactions } from "@/components/transaction-list";
 import { countUncategorised, getAdvice } from "@/lib/advisor";
 import { canWrite, requireUser } from "@/lib/auth";
-import { getBudgetStatuses } from "@/lib/budgets";
+import { getBudgetStatuses, getDailyBudgetSpending } from "@/lib/budgets";
 import { getDebts, dueSoon } from "@/lib/debts";
 import { getGoals } from "@/lib/goals";
 import { accountTypeLabel, isSavingsType } from "@/lib/defaults";
 import { HiddenAmount, SavingsToggle } from "@/components/savings-toggle";
-import { daysLeftInMonth, formatDayMonth, formatMonth, monthRange, todayIn } from "@/lib/dates";
-import { divideAmount, formatMoney, percentOf, subtractAmounts, sumAmounts } from "@/lib/money";
+import { formatDayMonth, monthName, monthRange, todayIn } from "@/lib/dates";
+import { formatAmount, formatMoney, subtractAmounts, sumAmounts } from "@/lib/money";
 import { getAccountsWithBalances, getActivity, getMembers, getMonthTotals } from "@/lib/queries";
 import { getActiveTrip, getTripBreakdown } from "@/lib/trips";
 import { getBills } from "@/lib/recurring";
-import { BillRow } from "@/components/bill-row";
-import { SubmitButton } from "@/components/form-bits";
-import { markRecurringPaid, skipRecurringOnce } from "./recurring/actions";
+import { spendingPace } from "@/lib/spending-pace";
+import { markRecurringPaid } from "./recurring/actions";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -58,9 +61,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const billsDue = bills.filter((b) => b.active && !b.autoAdd && b.ownerId === user.id && b.dueIn <= 7);
   const coveredDebts = new Set(bills.filter((b) => b.active && b.type === "transfer" && b.toAccountId).map((b) => b.toAccountId));
   const reminders = dueSoon(debts).filter((d) => !coveredDebts.has(d.id) && !cardsToPay.some((p) => p.card!.id === d.id));
-  const [advice, uncategorised] = await Promise.all([
+  const [advice, uncategorised, dailySpending] = await Promise.all([
     getAdvice({ user, household, today }, { accounts: accountRows, bills, debts }),
     countUncategorised(household.id, user.id, today),
+    getDailyBudgetSpending(household.id, budgetRows, month),
   ]);
   const tripSpent = trip ? sumAmounts((await getTripBreakdown(trip.id)).byCategory.map((c) => c.total)) : null;
   const toReview = receiptCounts.filter((c) => c.status === "ready" || c.status === "failed").reduce((a, c) => a + c.n, 0);
@@ -69,10 +73,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const budgetTotal = sumAmounts(budgetRows.map((b) => b.available));
   const budgetSpent = sumAmounts(budgetRows.map((b) => b.spent));
   const left = subtractAmounts(budgetTotal, budgetSpent);
-  const over = left.startsWith("-");
-  const pct = percentOf(budgetSpent, budgetTotal);
-  const days = daysLeftInMonth(today);
-  const alerts = budgetRows.filter((b) => b.state !== "ok").sort((a, b) => b.percent - a.percent);
+  const pace = spendingPace(dailySpending, today);
   const net = subtractAmounts(totals.income, totals.expense);
   const everyday = accountRows.filter((a) => a.type !== "loan");
   // With savings hidden, their balances are masked and left out of the total.
@@ -80,14 +81,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const totalBalance = sumAmounts(
     everyday.filter((a) => a.currency === cur && !(hideSavings && isSavingsType(a.type))).map((a) => a.balance),
   );
-  const firstName = user.name.split(" ")[0];
   const writer = canWrite(user);
+  const hasTodos = !!(cardsToPay.length || reminders.length || billsDue.length || toReview || reading || uncategorised);
+  const dueTone = (days: number): TodoTone => (days <= 3 ? "urgent" : "soon");
 
   return (
-    <>
+    <div data-wide-page>
       <PageHeader
-        eyebrow={`${formatMonth(month)} · ${household.name}`}
-        title={`Hi, ${firstName}`}
+        eyebrow={household.name}
+        title={monthName(month, "long")}
         action={
           members.length > 1 ? (
             <Link href="/settings/family" className="flex -space-x-2" aria-label="Family members">
@@ -100,7 +102,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       />
 
       {welcome && recent.rows.length === 0 ? (
-        <div className="card mb-5 flex flex-col gap-3 border-accent bg-accent-soft p-5">
+        <div className="card mb-4 flex flex-col gap-3 border-accent bg-accent-soft p-5">
           <h2 className="text-lg font-bold">Your household is ready</h2>
           <p className="text-sm">
             We added starter categories and a Cash wallet. Add your bank accounts and e-wallets, then log your first
@@ -117,305 +119,270 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       ) : null}
 
-      {toReview || reading ? (
-        <Link
-          href="/receipts"
-          className="mb-5 flex items-center gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm font-semibold text-info transition hover:brightness-95"
-        >
-          <ScanLine size={18} aria-hidden="true" />
-          <span className="flex-1">
-            {toReview ? `${toReview} receipt${toReview === 1 ? "" : "s"} ready to review` : ""}
-            {toReview && reading ? " · " : ""}
-            {reading ? `${reading} being read` : ""}
-          </span>
-          <span>Review ›</span>
-        </Link>
-      ) : null}
+      {/* One column on phones, in this order. On wide screens the second group moves to the right-hand column. */}
+      <div className="grid items-start gap-x-6 gap-y-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {budgetRows.length ? (
+            <MonthHero month={month} left={left} spent={budgetSpent} budget={budgetTotal} pace={pace} currency={cur} />
+          ) : (
+            <section aria-labelledby="month-heading" className="flex flex-col gap-1 rounded-[20px] bg-hero p-5 text-hero-ink">
+              <h2 id="month-heading" className="font-sans text-base font-normal text-hero-muted">
+                Spent in {monthName(month, "long")}
+              </h2>
+              <p className="tabular font-display text-[2.5rem] leading-tight font-semibold tracking-tight sm:text-5xl">
+                {formatMoney(totals.expense, cur)}
+              </p>
+              {writer ? (
+                <Link href="/budgets/new" className="self-start py-2 font-semibold underline underline-offset-4">
+                  Set a budget to see what&apos;s left to spend
+                </Link>
+              ) : null}
+            </section>
+          )}
 
-      {uncategorised ? (
-        <Link
-          href="/activity?category=none&month=all"
-          className="mb-5 flex items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-sm font-semibold transition hover:brightness-95"
-        >
-          <Tags size={18} aria-hidden="true" />
-          <span className="flex-1">
-            {uncategorised} {uncategorised === 1 ? "expense needs" : "expenses need"} a category (last 30 days). Categories make the advice
-            more accurate.
-          </span>
-          <span className="text-accent">Sort ›</span>
-        </Link>
-      ) : null}
-
-      {trip ? (
-        <Link
-          href={`/trips/${trip.id}`}
-          className="mb-5 flex items-center gap-3 rounded-xl bg-info-soft px-4 py-3 text-sm text-info transition hover:brightness-95"
-        >
-          <Plane size={18} aria-hidden="true" />
-          <span className="flex-1">
-            <b>{trip.name}</b> · {formatMoney(tripSpent, cur)} spent
-            {trip.budget ? ` of ${formatMoney(trip.budget, cur)}` : ""}. New expenses start in {trip.currency}.
-          </span>
-          <span className="font-semibold">Trip ›</span>
-        </Link>
-      ) : null}
-
-      {cardsToPay.length ? (
-        <ul className="mb-5 flex flex-col gap-2" aria-label="Cards to pay">
-          {cardsToPay.map((p) => (
-            <li key={p.id}>
-              <Link
-                href={
-                  writer
-                    ? `/add?type=transfer&goal=${p.id}&account=${p.accountId}&to=${p.card!.id}&amount=${p.card!.cover!.payable}&return=${encodeURIComponent(`/goals/${p.id}`)}`
-                    : `/goals/${p.id}`
-                }
-                className="flex items-start gap-3 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn transition hover:brightness-95"
-              >
-                <CreditCard size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span className="flex-1">
-                  Time to pay <b>{p.card!.name}</b>: {formatMoney(p.card!.cover!.payable, p.currency)} is ready in {p.name}
-                  {Number(p.card!.cover!.short) > 0 ? `, ${formatMoney(p.card!.cover!.short, p.currency)} isn't covered` : ""}.
-                </span>
-                {writer ? <span className="font-semibold">Pay ›</span> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {reminders.length ? (
-        <ul className="mb-5 flex flex-col gap-2" aria-label="Payments due">
-          {reminders.map((d) => (
-            <li key={d.id}>
-              <Link
-                href={writer ? `/add?type=transfer&to=${d.id}&return=%2Fdebts` : "/debts"}
-                className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm transition hover:brightness-95 ${
-                  d.due!.days <= 3 ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"
-                }`}
-              >
-                <CalendarClock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span className="flex-1">
-                  <b>{d.name}</b>{" "}
-                  {d.due!.days === 0 ? "is due today" : d.due!.days === 1 ? "is due tomorrow" : `is due in ${d.due!.days} days`} (
-                  {formatDayMonth(d.due!.date)})
-                  {d.monthlyPayment ? `: ${formatMoney(d.monthlyPayment, d.currency)}` : ""}.
-                </span>
-                {writer ? <span className="font-semibold">Pay ›</span> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {billsDue.length ? (
-        <section className="card mb-5 p-2" aria-labelledby="bills-heading">
-          <div className="flex items-baseline justify-between px-2 pt-2">
-            <h2 id="bills-heading" className="font-sans text-sm font-bold">
-              Bills due
-            </h2>
-            <Link href="/recurring" className="text-sm font-semibold text-accent">
-              All bills
-            </Link>
-          </div>
-          <ul className="flex flex-col divide-y divide-line">
-            {billsDue.map((b) => (
-              <li key={b.id} className="flex flex-col gap-1 py-1">
-                <BillRow b={b} />
-                {writer ? (
-                  <div className="flex flex-wrap gap-2 px-2 pb-2">
-                    <form action={markRecurringPaid}>
-                      <input type="hidden" name="id" value={b.id} />
-                      <input type="hidden" name="back" value="/" />
-                      <SubmitButton className="btn-primary py-1.5 text-sm" pendingText="Adding…">
-                        Mark paid
-                      </SubmitButton>
-                    </form>
-                    <form action={skipRecurringOnce}>
-                      <input type="hidden" name="id" value={b.id} />
-                      <input type="hidden" name="back" value="/" />
-                      <SubmitButton className="btn-ghost py-1.5 text-sm">Skip</SubmitButton>
-                    </form>
-                  </div>
+          <div className="card flex flex-col gap-2 px-4 py-3.5">
+            <dl className="grid grid-cols-3 gap-3">
+              <div>
+                <dt className="text-sm text-muted">Income</dt>
+                <dd className="tabular font-semibold text-accent xl:text-lg">{formatAmount(totals.income).replace("-", "−")}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Spent</dt>
+                <dd className="tabular font-semibold xl:text-lg">{formatAmount(totals.expense).replace("-", "−")}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Left over</dt>
+                <dd className={`tabular font-semibold xl:text-lg ${net.startsWith("-") ? "text-bad" : ""}`}>{formatAmount(net).replace("-", "−")}</dd>
+              </div>
+            </dl>
+            {totals.saved !== "0.00" || totals.debtPaid !== "0.00" ? (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm text-muted">
+                {totals.saved !== "0.00" ? (
+                  <Link href="/goals" className="hover:underline">
+                    Saved <b className="tabular text-ink">{formatMoney(totals.saved, cur)}</b>
+                  </Link>
                 ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {alerts.length ? (
-        <ul className="mb-5 flex flex-col gap-2" aria-label="Budget alerts">
-          {alerts.map((b) => (
-            <li
-              key={b.id}
-              className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${
-                b.state === "over" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"
-              }`}
-            >
-              <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>
-                <b>{b.categoryName}</b>{" "}
-                {b.state === "over"
-                  ? `is over budget by ${formatMoney(b.left.replace("-", ""), cur)}.`
-                  : `has used ${Math.floor(b.percent)}% of ${formatMoney(b.available, cur)}. ${formatMoney(b.left, cur)} left.`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <section className="card mb-5 grid gap-4 p-5" aria-labelledby="month-heading">
-        <h2 id="month-heading" className="sr-only">
-          This month
-        </h2>
-        {budgetRows.length ? (
-          <div className="grid gap-2">
-            <p className="text-sm text-muted">{over ? "Over budget this month" : "Left to spend this month"}</p>
-            <p className={`tabular font-display text-4xl font-extrabold tracking-tight ${over ? "text-bad" : ""}`}>
-              {formatMoney(left.replace("-", ""), cur)}
-            </p>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className={`h-full rounded-full ${over ? "bg-bad" : pct >= 80 ? "bg-warn" : "bg-accent"}`}
-                style={{ width: `${Math.min(100, pct)}%` }}
-              />
-            </div>
-            <div className="flex flex-wrap justify-between gap-2 text-sm">
-              <span className="tabular text-muted">
-                {formatMoney(budgetSpent, cur)} of {formatMoney(budgetTotal, cur)} budgeted
-              </span>
-              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent">
-                {days} day{days === 1 ? "" : "s"} left
-              </span>
-            </div>
-            {!over ? (
-              <p className="text-sm">
-                <b className="tabular">{formatMoney(divideAmount(left, days), cur)}</b>{" "}
-                <span className="text-muted">a day is safe to spend</span>
+                {totals.debtPaid !== "0.00" ? (
+                  <Link href="/debts" className="hover:underline">
+                    Debt paid <b className="tabular text-ink">{formatMoney(totals.debtPaid, cur)}</b>
+                  </Link>
+                ) : null}
               </p>
             ) : null}
           </div>
-        ) : (
-          <div className="grid gap-1">
-            <p className="text-sm text-muted">Spent this month</p>
-            <p className="tabular font-display text-4xl font-extrabold tracking-tight">{formatMoney(totals.expense, cur)}</p>
-            {writer ? (
-              <Link href="/budgets/new" className="text-sm font-semibold text-accent">
-                Set a budget to see what&apos;s left to spend →
-              </Link>
-            ) : null}
-          </div>
-        )}
-        <dl className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-surface-2 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold tracking-wider text-muted uppercase">Income</dt>
-            <dd className="tabular text-sm font-bold text-accent sm:text-base">{formatMoney(totals.income, cur)}</dd>
-          </div>
-          <div className="rounded-xl bg-surface-2 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold tracking-wider text-muted uppercase">Spent</dt>
-            <dd className="tabular text-sm font-bold sm:text-base">{formatMoney(totals.expense, cur)}</dd>
-          </div>
-          <div className="rounded-xl bg-surface-2 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold tracking-wider text-muted uppercase">Left over</dt>
-            <dd className={`tabular text-sm font-bold sm:text-base ${net.startsWith("-") ? "text-bad" : ""}`}>
-              {formatMoney(net, cur)}
-            </dd>
-          </div>
-        </dl>
-        {totals.saved !== "0.00" || totals.debtPaid !== "0.00" ? (
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-            {totals.saved !== "0.00" ? (
-              <Link href="/goals" className="hover:underline">
-                Saved <b className="tabular text-ink">{formatMoney(totals.saved, cur)}</b>
-              </Link>
-            ) : null}
-            {totals.debtPaid !== "0.00" ? (
-              <Link href="/debts" className="hover:underline">
-                Debt paid <b className="tabular text-ink">{formatMoney(totals.debtPaid, cur)}</b>
-              </Link>
-            ) : null}
-          </p>
-        ) : null}
-      </section>
 
-      <PrioritiesCard steps={advice.priorities} snapshot={advice.snapshot} currency={cur} hideSavings={hideSavings} />
-
-      {budgetRows.length ? (
-        <section className="mb-5" aria-labelledby="budgets-heading">
-          <div className="mb-2 flex items-baseline justify-between px-2">
-            <h2 id="budgets-heading" className="text-lg font-bold">
-              Budgets
-            </h2>
-            <Link href="/budgets" className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
-              All budgets <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="flex flex-col gap-3">
-            {budgetRows.slice(0, 4).map((b) => (
-              <BudgetRow key={b.id} b={b} currency={cur} href="/budgets" />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section aria-labelledby="recent-heading" className="mb-5">
-        <div className="mb-2 flex items-baseline justify-between px-2">
-          <h2 id="recent-heading" className="text-lg font-bold">
-            Recent
-          </h2>
-          <Link href="/activity" className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
-            All activity <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-        {recent.rows.length ? (
-          <GroupedTransactions rows={recent.rows} today={today} showPayer={members.length > 1} baseCurrency={cur} />
-        ) : (
-          <p className="card p-5 text-sm text-muted">
-            Nothing logged yet. Tap <b className="text-ink">Add</b> to record an expense or income.
-          </p>
-        )}
-      </section>
-
-      <section className="card p-5" aria-labelledby="accounts-heading">
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 id="accounts-heading" className="text-lg font-bold">
-            Accounts
-          </h2>
-          <span className="flex items-center gap-4">
-            <SavingsToggle hidden={hideSavings} back="/" compact />
-            <Link href="/accounts" className="text-sm font-semibold text-accent">
-              Manage
-            </Link>
-          </span>
-        </div>
-        <ul className="flex flex-col divide-y divide-line">
-          {everyday.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{a.name}</span>
-                <span className="block text-sm text-muted">
-                  {accountTypeLabel(a.type)}
-                  {a.visibility === "household" ? " · Household" : ""}
-                </span>
+          {trip ? (
+            <Link
+              href={`/trips/${trip.id}`}
+              className="flex items-center gap-3 rounded-2xl bg-info-soft px-4 py-3 text-sm text-info transition hover:brightness-95"
+            >
+              <Plane size={18} className="shrink-0" aria-hidden="true" />
+              <span className="flex-1">
+                <b>{trip.name}</b> · {formatMoney(tripSpent, cur)} spent
+                {trip.budget ? ` of ${formatMoney(trip.budget, cur)}` : ""}. New expenses start in {trip.currency}.
               </span>
-              {hideSavings && isSavingsType(a.type) ? (
-                <span className="font-semibold">
-                  <HiddenAmount currency={a.currency === "MYR" ? "RM" : a.currency} />
-                </span>
-              ) : (
-                <span className={`tabular font-semibold ${a.balance.startsWith("-") ? "text-bad" : ""}`}>
-                  {formatMoney(a.balance, a.currency)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-2 flex justify-between border-t border-line pt-3 text-sm">
-          <span className="text-muted">{hideSavings ? `Everyday money in ${cur}` : `Total in ${cur}`}</span>
-          <span className="tabular font-bold">{formatMoney(totalBalance, cur)}</span>
+              <span className="font-semibold">Trip ›</span>
+            </Link>
+          ) : null}
         </div>
-      </section>
-    </>
+
+        <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {hasTodos ? (
+            <section aria-labelledby="todo-heading">
+              <SectionHeading id="todo-heading" title="To do" />
+              <ul className="card flex flex-col divide-y divide-line px-4">
+                {cardsToPay.map((p) => {
+                  const cover = p.card!.cover!;
+                  return (
+                    <TodoItem
+                      key={p.id}
+                      icon={CreditCard}
+                      tone={Number(cover.short) > 0 ? "urgent" : "soon"}
+                      title={`Pay ${p.card!.name}`}
+                      href={`/goals/${p.id}`}
+                      detail={
+                        <>
+                          {formatMoney(cover.payable, p.currency)} is ready in {p.name}
+                          {Number(cover.short) > 0 ? `, ${formatMoney(cover.short, p.currency)} isn't covered` : ""}
+                        </>
+                      }
+                      action={
+                        writer ? (
+                          <Link
+                            href={`/add?type=transfer&goal=${p.id}&account=${p.accountId}&to=${p.card!.id}&amount=${cover.payable}&return=${encodeURIComponent(`/goals/${p.id}`)}`}
+                            className="btn-primary min-h-11"
+                            aria-label={`Pay ${p.card!.name}`}
+                          >
+                            Pay
+                          </Link>
+                        ) : null
+                      }
+                    />
+                  );
+                })}
+                {reminders.map((d) => {
+                  const { days, date } = d.due!;
+                  return (
+                    <TodoItem
+                      key={d.id}
+                      icon={CalendarClock}
+                      tone={dueTone(days)}
+                      title={`Pay ${d.name}`}
+                      href="/debts"
+                      detail={
+                        <>
+                          {d.monthlyPayment ? `${formatMoney(d.monthlyPayment, d.currency)}, due ` : "Due "}
+                          {days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`} ({formatDayMonth(date)})
+                        </>
+                      }
+                      action={
+                        writer ? (
+                          <Link href={`/add?type=transfer&to=${d.id}&return=%2Fdebts`} className="btn-primary min-h-11" aria-label={`Pay ${d.name}`}>
+                            Pay
+                          </Link>
+                        ) : null
+                      }
+                    />
+                  );
+                })}
+                {billsDue.map((b) => (
+                  <TodoItem
+                    key={b.id}
+                    icon={Repeat}
+                    tone={b.dueIn <= 3 ? dueTone(b.dueIn) : "plain"}
+                    title={b.name}
+                    href="/recurring"
+                    detail={
+                      <>
+                        <span className="tabular">{formatMoney(b.amount, b.currency)}</span> · {dueText(b)}
+                      </>
+                    }
+                    action={
+                      writer ? (
+                        <form action={markRecurringPaid}>
+                          <input type="hidden" name="id" value={b.id} />
+                          <input type="hidden" name="back" value="/" />
+                          <SubmitButton className="btn-ghost min-h-11" pendingText="Adding…">
+                            {b.type === "income" ? "Mark received" : "Mark paid"}
+                            <span className="sr-only">: {b.name}</span>
+                          </SubmitButton>
+                        </form>
+                      ) : null
+                    }
+                  />
+                ))}
+                {toReview || reading ? (
+                  <TodoItem
+                    icon={ScanLine}
+                    title={
+                      toReview
+                        ? `${toReview} receipt${toReview === 1 ? "" : "s"} to review`
+                        : `${reading} receipt${reading === 1 ? "" : "s"} being read`
+                    }
+                    detail={toReview ? (reading ? `${reading} more being read` : "Check the items, then save") : "You can review it in about a minute"}
+                    action={
+                      <Link href="/receipts" className="btn-ghost min-h-11" aria-label={toReview ? "Review receipts" : "View receipts"}>
+                        {toReview ? "Review" : "View"}
+                      </Link>
+                    }
+                  />
+                ) : null}
+                {uncategorised ? (
+                  <TodoItem
+                    icon={Tags}
+                    title={`${uncategorised} expense${uncategorised === 1 ? "" : "s"} to sort`}
+                    detail="No category yet, from the last 30 days"
+                    action={
+                      <Link href="/activity?category=none&month=all" className="btn-ghost min-h-11" aria-label="Sort expenses into categories">
+                        Sort
+                      </Link>
+                    }
+                  />
+                ) : null}
+              </ul>
+            </section>
+          ) : null}
+
+          {budgetRows.length ? (
+            <section aria-labelledby="budgets-heading">
+              <SectionHeading id="budgets-heading" title="Budgets" href="/budgets" link="All budgets" />
+              <BudgetSummary rows={budgetsForHome(budgetRows, 5)} monthPercent={(pace.day / pace.daysInMonth) * 100} currency={cur} />
+            </section>
+          ) : null}
+
+          <PrioritiesCard steps={advice.priorities} snapshot={advice.snapshot} currency={cur} hideSavings={hideSavings} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-5">
+          <section aria-labelledby="recent-heading">
+            <SectionHeading id="recent-heading" title="Recent" href="/activity" link="All activity" />
+            {recent.rows.length ? (
+              <div className="card px-2 py-3">
+                <GroupedTransactions rows={recent.rows} today={today} showPayer={members.length > 1} baseCurrency={cur} />
+              </div>
+            ) : (
+              <p className="card p-5 text-sm text-muted">
+                Nothing logged yet. Tap <b className="text-ink">Add</b> to record an expense or income.
+              </p>
+            )}
+          </section>
+
+          <section className="card p-5" aria-labelledby="accounts-heading">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 id="accounts-heading" className="text-lg font-bold">
+                Accounts
+              </h2>
+              <span className="flex items-center gap-4">
+                <SavingsToggle hidden={hideSavings} back="/" compact />
+                <Link href="/accounts" className="text-sm font-semibold text-accent">
+                  Manage
+                </Link>
+              </span>
+            </div>
+            <ul className="flex flex-col divide-y divide-line">
+              {everyday.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{a.name}</span>
+                    <span className="block text-sm text-muted">
+                      {accountTypeLabel(a.type)}
+                      {a.visibility === "household" ? " · Household" : ""}
+                    </span>
+                  </span>
+                  {hideSavings && isSavingsType(a.type) ? (
+                    <span className="font-semibold">
+                      <HiddenAmount currency={a.currency === "MYR" ? "RM" : a.currency} />
+                    </span>
+                  ) : (
+                    <span className={`tabular font-semibold ${a.balance.startsWith("-") ? "text-bad" : ""}`}>
+                      {formatMoney(a.balance, a.currency)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 flex justify-between border-t border-line pt-3 text-sm">
+              <span className="text-muted">{hideSavings ? `Everyday money in ${cur}` : `Total in ${cur}`}</span>
+              <span className="tabular font-bold">{formatMoney(totalBalance, cur)}</span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({ id, title, href, link }: { id: string; title: string; href?: string; link?: string }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between px-1">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
+      {href ? (
+        <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent">
+          {link} <ArrowRight size={14} aria-hidden="true" />
+        </Link>
+      ) : null}
+    </div>
   );
 }
